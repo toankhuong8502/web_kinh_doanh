@@ -359,6 +359,7 @@
 .admin-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .admin-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 19px; }
 .admin-order-modal { width: min(100%, 425px); }
+.admin-password-modal { width: min(100%, 420px); }
 .admin-order-detail { display: flex; flex-direction: column; gap: 0; }
 .admin-order-detail > div, .admin-order-detail > label { display: flex; min-height: 42px; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid #eff2f0; color: #87928a; font-size: 10px; }
 .admin-order-detail > div strong { color: #48554c; font-size: 10px; font-weight: 600; text-align: right; }
