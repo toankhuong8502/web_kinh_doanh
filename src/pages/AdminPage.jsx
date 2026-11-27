@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { categories, products, formatPrice, priceValue } from "../data/store";
+import AdminLoginPage from "./AdminLoginPage.jsx";
 import "./admin.css";
 
 const initialProducts = products.map((product, index) => ({
@@ -53,6 +54,7 @@ function Icon({ name, size = 18 }) {
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
     minus: <path d="M5 12h14" />,
+    logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -155,7 +157,20 @@ function OrderModal({ order, onClose, onStatusChange }) {
   );
 }
 
+function getStoredAdminAuth() {
+  try {
+    const local = localStorage.getItem("mmtt:admin:auth");
+    if (local) return JSON.parse(local);
+    const session = sessionStorage.getItem("mmtt:admin:auth");
+    if (session) return JSON.parse(session);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 function AdminPage() {
+  const [adminUser, setAdminUser] = useState(getStoredAdminAuth);
   const [section, setSection] = useState("overview");
   const [query, setQuery] = useState("");
   const [orderFilter, setOrderFilter] = useState("Tất cả");
@@ -164,6 +179,20 @@ function AdminPage() {
   const [orderRows, setOrderRows] = useState(initialOrders);
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+
+  function handleLogout() {
+    try {
+      localStorage.removeItem("mmtt:admin:auth");
+      sessionStorage.removeItem("mmtt:admin:auth");
+    } catch {
+      // ignore
+    }
+    setAdminUser(null);
+  }
+
+  if (!adminUser) {
+    return <AdminLoginPage onLoginSuccess={(user) => setAdminUser(user)} />;
+  }
 
   const matchingProducts = useMemo(() => productRows.filter((product) => {
     const searchMatches = `${product.name} ${product.category} ${product.sku}`.toLowerCase().includes(query.toLowerCase());
@@ -280,7 +309,22 @@ function AdminPage() {
         </nav>
         <div className="admin-sidebar-bottom">
           <button className={section === "settings" ? "active" : ""} onClick={() => setSection("settings")}><Icon name="settings" /><span>Cài đặt</span></button>
-          <div className="admin-profile"><span className="admin-profile-avatar">A</span><div><strong>Admin MMTT</strong><small>Quản trị viên · Demo</small></div><Icon name="more" size={16} /></div>
+          <div className="admin-profile">
+            <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
+            <div>
+              <strong>{adminUser?.name || "Admin MMTT"}</strong>
+              <small>{adminUser?.role || "Quản trị viên"}</small>
+            </div>
+            <button
+              type="button"
+              className="admin-logout-btn"
+              aria-label="Đăng xuất"
+              title="Đăng xuất khỏi hệ thống"
+              onClick={handleLogout}
+            >
+              <Icon name="logout" size={16} />
+            </button>
+          </div>
         </div>
       </aside>
 
