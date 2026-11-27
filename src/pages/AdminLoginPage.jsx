@@ -1,6 +1,8 @@
 import { useState } from "react";
 import "./admin.css";
 
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
+
 export default function AdminLoginPage({ onLoginSuccess }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -15,11 +17,11 @@ export default function AdminLoginPage({ onLoginSuccess }) {
     setError("");
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
     setError("");
 
-    const trimmedUser = username.trim().toLowerCase();
+    const trimmedUser = username.trim();
     const trimmedPass = password.trim();
 
     if (!trimmedUser || !trimmedPass) {
@@ -29,36 +31,60 @@ export default function AdminLoginPage({ onLoginSuccess }) {
 
     setLoading(true);
 
-    setTimeout(() => {
-      // Validate credentials: admin / Admin@123456 or admin / admin
-      const isUserValid = trimmedUser === "admin" || trimmedUser === "admin@mocmay.vn";
-      const isPassValid = trimmedPass === "Admin@123456" || trimmedPass === "admin";
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          username: trimmedUser,
+          password: trimmedPass,
+        }),
+      });
 
-      if (isUserValid && isPassValid) {
-        const sessionData = {
-          username: "admin",
-          name: "Admin MMTT",
-          role: "Quản trị viên",
-          remember: rememberMe,
-          loggedInAt: new Date().toISOString(),
-        };
+      const result = await response.json().catch(() => null);
 
-        try {
-          if (rememberMe) {
-            localStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
-          } else {
-            sessionStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
-          }
-        } catch {
-          // ignore storage quota error
-        }
-
-        onLoginSuccess(sessionData);
-      } else {
-        setError("Tài khoản hoặc mật khẩu không chính xác.");
+      if (!response.ok || !result?.success) {
+        const errorMessage =
+          result?.message ||
+          (response.status === 401
+            ? "Tài khoản hoặc mật khẩu không chính xác."
+            : "Đăng nhập thất bại. Vui lòng kiểm tra lại thông tin.");
+        setError(errorMessage);
+        return;
       }
+
+      const data = result.data;
+      const sessionData = {
+        id: data.id,
+        username: data.username,
+        name: data.fullName || "Admin MMTT",
+        email: data.email,
+        role: data.role || "Quản trị viên",
+        token: data.token,
+        remember: rememberMe,
+        loggedInAt: new Date().toISOString(),
+      };
+
+      try {
+        if (rememberMe) {
+          localStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
+        } else {
+          sessionStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
+        }
+      } catch {
+        // ignore storage quota error
+      }
+
+      onLoginSuccess(sessionData);
+    } catch (err) {
+      console.error("Login API request failed:", err);
+      // If server is waking up or network issue
+      setError("Không thể kết nối đến máy chủ xác thực (" + API_BASE_URL + "). Vui lòng kiểm tra kết nối mạng.");
+    } finally {
       setLoading(false);
-    }, 300);
+    }
   }
 
   return (
