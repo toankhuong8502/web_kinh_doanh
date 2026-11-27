@@ -36,7 +36,8 @@ const pageTitles = {
   products: ["Sản phẩm", "Quản lý danh sách sản phẩm MMTT."],
   inventory: ["Kho hàng", "Theo dõi số lượng tồn kho."],
   customers: ["Khách hàng", "Thông tin khách hàng từ các đơn hàng mẫu."],
-  settings: ["Cài đặt", "Tùy chỉnh thông tin cửa hàng và đổi mật khẩu."],
+  settings: ["Cài đặt", "Tùy chỉnh thông tin cửa hàng."],
+  change_password: ["Đổi mật khẩu", "Cập nhật mật khẩu bảo mật cho tài khoản quản trị."],
 };
 
 function Icon({ name, size = 18 }) {
@@ -554,6 +555,19 @@ function AdminDashboard({ adminUser, onLogout }) {
                     <Icon name="settings" size={15} />
                     <span>Cài đặt</span>
                   </button>
+                  <button
+                    type="button"
+                    className={`admin-dropdown-item ${section === "change_password" ? "active" : ""}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setSection("change_password");
+                      setQuery("");
+                      setUserDropdownOpen(false);
+                    }}
+                  >
+                    <Icon name="lock" size={15} />
+                    <span>Đổi mật khẩu</span>
+                  </button>
                   <div className="admin-dropdown-divider" />
                   <button
                     type="button"
@@ -644,6 +658,12 @@ function AdminDashboard({ adminUser, onLogout }) {
                 <div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt cửa hàng không được lưu.</div>
               </section>
 
+              <ChangePasswordCard adminUser={adminUser} />
+            </div>
+          )}
+
+          {section === "change_password" && (
+            <div className="admin-settings-container single-card">
               <ChangePasswordCard adminUser={adminUser} />
             </div>
           )}

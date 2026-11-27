@@ -767,6 +767,11 @@
   align-items: start;
 }
 
+.admin-settings-container.single-card {
+  max-width: 540px;
+  grid-template-columns: 1fr;
+}
+
 .admin-settings-icon.password-icon {
   background: #fdf5e8;
   color: #b78337;
