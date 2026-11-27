@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { categories, products, formatPrice, priceValue } from "../data/store";
 import { navigateTo } from "../utils/navigation";
 import { getStoredAdminAuth, clearStoredAdminAuth } from "../utils/auth";
@@ -55,6 +55,7 @@ function Icon({ name, size = 18 }) {
     more: <><circle cx="5" cy="12" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /></>,
     close: <><path d="m18 6-12 12M6 6l12 12" /></>,
     chevron: <path d="m9 18 6-6-6-6" />,
+    chevronDown: <path d="m6 9 6 6 6-6" />,
     minus: <path d="M5 12h14" />,
     logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
     lock: <><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
@@ -345,6 +346,22 @@ function AdminDashboard({ adminUser, onLogout }) {
   const [orderRows, setOrderRows] = useState(initialOrders);
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setUserDropdownOpen(false);
+      }
+    }
+    if (userDropdownOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [userDropdownOpen]);
 
   const matchingProducts = useMemo(() => productRows.filter((product) => {
     const searchMatches = `${product.name} ${product.category} ${product.sku}`.toLowerCase().includes(query.toLowerCase());
@@ -495,34 +512,64 @@ function AdminDashboard({ adminUser, onLogout }) {
 
             <span className="admin-topbar-divider" />
 
-            <button
-              type="button"
-              className={`admin-header-btn ${section === "settings" ? "active" : ""}`}
-              onClick={() => { setSection("settings"); setQuery(""); }}
-              title="Cài đặt hệ thống & đổi mật khẩu"
-            >
-              <Icon name="settings" size={15} />
-              <span>Cài đặt</span>
-            </button>
+            <div className="admin-profile-menu-container" ref={dropdownRef}>
+              <button
+                type="button"
+                className={`admin-header-profile-btn ${userDropdownOpen ? "open" : ""}`}
+                onClick={() => setUserDropdownOpen((prev) => !prev)}
+                aria-expanded={userDropdownOpen}
+                aria-haspopup="true"
+                title={`Tài khoản: ${adminUser?.name || "Admin MMTT"}`}
+              >
+                <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
+                <div className="admin-header-profile-text">
+                  <strong>{adminUser?.name || "Admin MMTT"}</strong>
+                  <small>{adminUser?.role || "Admin"}</small>
+                </div>
+                <span className={`admin-profile-chevron ${userDropdownOpen ? "rotated" : ""}`}>
+                  <Icon name="chevronDown" size={12} />
+                </span>
+              </button>
 
-            <div className="admin-header-profile" title={`Tài khoản: ${adminUser?.name || "Admin MMTT"}`}>
-              <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
-              <div className="admin-header-profile-text">
-                <strong>{adminUser?.name || "Admin MMTT"}</strong>
-                <small>{adminUser?.role || "Quản trị viên"}</small>
-              </div>
+              {userDropdownOpen && (
+                <div className="admin-profile-dropdown" role="menu">
+                  <div className="admin-dropdown-header">
+                    <span className="admin-profile-avatar-lg">{adminUser?.name?.charAt(0) || "A"}</span>
+                    <div className="admin-dropdown-header-info">
+                      <strong>{adminUser?.name || "Admin MMTT"}</strong>
+                      <small>{adminUser?.email || "admin@mmtt.vn"}</small>
+                    </div>
+                  </div>
+                  <div className="admin-dropdown-divider" />
+                  <button
+                    type="button"
+                    className={`admin-dropdown-item ${section === "settings" ? "active" : ""}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setSection("settings");
+                      setQuery("");
+                      setUserDropdownOpen(false);
+                    }}
+                  >
+                    <Icon name="settings" size={15} />
+                    <span>Cài đặt</span>
+                  </button>
+                  <div className="admin-dropdown-divider" />
+                  <button
+                    type="button"
+                    className="admin-dropdown-item admin-dropdown-logout"
+                    role="menuitem"
+                    onClick={() => {
+                      setUserDropdownOpen(false);
+                      onLogout();
+                    }}
+                  >
+                    <Icon name="logout" size={15} />
+                    <span>Đăng xuất</span>
+                  </button>
+                </div>
+              )}
             </div>
-
-            <button
-              type="button"
-              className="admin-header-logout"
-              aria-label="Đăng xuất"
-              title="Đăng xuất khỏi hệ thống"
-              onClick={onLogout}
-            >
-              <Icon name="logout" size={15} />
-              <span>Đăng xuất</span>
-            </button>
           </div>
         </header>
 
