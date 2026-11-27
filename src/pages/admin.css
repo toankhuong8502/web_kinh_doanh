@@ -42,20 +42,7 @@
 .admin-breadcrumb, .admin-topbar-actions { display: flex; align-items: center; gap: 12px; }
 .admin-breadcrumb { color: #8b9690; font-size: 11px; }
 .admin-breadcrumb strong { color: #3a4740; font-weight: 600; }
-.admin-topbar-actions { gap: 10px; }
-.admin-topbar-btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid #e1e7e3; border-radius: 6px; background: #ffffff; color: #55625a; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.admin-topbar-btn:hover { border-color: #b7d4c8; background: #f4f8f6; color: var(--admin-green); }
-.admin-topbar-btn.active { border-color: var(--admin-green); background: #eaf5f1; color: var(--admin-green); font-weight: 700; }
-.admin-topbar-divider { width: 1px; height: 22px; background: var(--admin-line); margin: 0 2px; }
-.admin-topbar-profile { display: flex; align-items: center; gap: 8px; }
-.admin-topbar-profile .admin-profile-avatar { width: 32px; height: 32px; font-size: 12px; }
-.admin-topbar-profile-info { display: flex; flex-direction: column; gap: 1px; }
-.admin-topbar-profile-info strong { font-size: 11px; color: #29372f; white-space: nowrap; }
-.admin-topbar-profile-info small { font-size: 9px; color: #8c9790; white-space: nowrap; }
-.topbar-logout-btn { display: inline-flex; align-items: center; gap: 5px; height: 32px; padding: 0 9px; border: 1px solid #f2dedc; border-radius: 6px; background: #fff8f7; color: #b94b45; font-size: 11px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
-.topbar-logout-btn:hover { background: #fceeed; border-color: #e8b8b5; color: #9f3630; }
-.admin-sidebar-back { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border-radius: 6px; color: #738079; font-size: 11px; font-weight: 600; text-decoration: none; transition: all 0.15s; }
-.admin-sidebar-back:hover { background: #f4f8f6; color: var(--admin-green); }
+.admin-topbar-actions { gap: 15px; }
 .admin-search { display: flex; width: 220px; height: 34px; align-items: center; gap: 8px; padding: 0 9px; border: 1px solid #e8ede9; border-radius: 6px; background: #fff; color: #8a958e; }
 .admin-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--admin-ink); font-size: 11px; }
 .admin-search input::placeholder { color: #a6aea9; }
@@ -199,9 +186,6 @@
   .admin-topbar { height: 57px; padding: 0 15px; }
   .admin-breadcrumb { font-size: 10px; }
   .admin-topbar-actions { gap: 8px; }
-  .admin-topbar-profile-info { display: none; }
-  .admin-topbar-btn span, .topbar-logout-btn span { display: none; }
-  .admin-topbar-btn, .topbar-logout-btn { padding: 0 7px; }
   .admin-search { width: clamp(120px, 38vw, 190px); }
   .admin-search kbd { display: none; }
   .admin-demo-chip { padding: 5px 6px; font-size: 7px; }
