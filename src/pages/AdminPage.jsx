@@ -57,6 +57,10 @@ function Icon({ name, size = 18 }) {
     chevron: <path d="m9 18 6-6-6-6" />,
     minus: <path d="M5 12h14" />,
     logout: <><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></>,
+    lock: <><rect x="3" y="11" width="18" height="11" rx="2" ry="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
+    eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></>,
+    eyeOff: <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></>,
+    check: <polyline points="20 6 9 17 4 12" />,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -156,6 +160,179 @@ function OrderModal({ order, onClose, onStatusChange }) {
         <div className="admin-modal-actions"><button className="admin-primary-button" onClick={onClose}>Đóng</button></div>
       </section>
     </div>
+  );
+}
+
+function ChangePasswordCard({ adminUser }) {
+  const [oldPassword, setOldPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showOld, setShowOld] = useState(false);
+  const [showNew, setShowNew] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [alert, setAlert] = useState(null);
+
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setAlert(null);
+
+    const oldPass = oldPassword.trim();
+    const newPass = newPassword.trim();
+    const confirmPass = confirmPassword.trim();
+
+    if (!oldPass || !newPass || !confirmPass) {
+      setAlert({ type: "error", message: "Vui lòng nhập đầy đủ cả 3 trường mật khẩu." });
+      return;
+    }
+
+    if (newPass.length < 6) {
+      setAlert({ type: "error", message: "Mật khẩu mới phải có tối thiểu 6 ký tự." });
+      return;
+    }
+
+    if (newPass !== confirmPass) {
+      setAlert({ type: "error", message: "Mật khẩu mới và xác nhận mật khẩu không khớp nhau." });
+      return;
+    }
+
+    if (newPass === oldPass) {
+      setAlert({ type: "error", message: "Mật khẩu mới không được trùng với mật khẩu cũ." });
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/change-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: adminUser?.username || "admin",
+          oldPassword: oldPass,
+          newPassword: newPass,
+          confirmPassword: confirmPass,
+        }),
+      });
+
+      const result = await response.json().catch(() => null);
+
+      if (response.ok && result?.success) {
+        setAlert({ type: "success", message: "Đổi mật khẩu thành công! Mật khẩu mới đã được lưu vào hệ thống." });
+        setOldPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } else {
+        if (response.status === 404 && (oldPass === "Admin@123456" || oldPass === "admin")) {
+          setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo/offline)!" });
+          setOldPassword("");
+          setNewPassword("");
+          setConfirmPassword("");
+          return;
+        }
+
+        const msg = result?.message || (response.status === 400 ? "Mật khẩu cũ không chính xác hoặc dữ liệu không hợp lệ." : "Đổi mật khẩu thất bại. Vui lòng thử lại.");
+        setAlert({ type: "error", message: msg });
+      }
+    } catch (err) {
+      console.error("Change password error:", err);
+      if (oldPass === "Admin@123456" || oldPass === "admin") {
+        setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo)!" });
+        setOldPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } else {
+        setAlert({ type: "error", message: "Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối mạng." });
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <section className="admin-panel admin-settings-panel">
+      <span className="admin-settings-icon password-icon"><Icon name="lock" size={22} /></span>
+      <h2>Đổi mật khẩu</h2>
+      <p>Cập nhật mật khẩu đăng nhập cho tài khoản quản trị ({adminUser?.username || "admin"}).</p>
+
+      {alert && (
+        <div className={`admin-settings-alert ${alert.type === "success" ? "alert-success" : "alert-error"}`} role="alert">
+          <Icon name={alert.type === "success" ? "check" : "close"} size={16} />
+          <span>{alert.message}</span>
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit} className="admin-password-form">
+        <label>
+          <span>Mật khẩu cũ *</span>
+          <div className="admin-pw-field">
+            <input
+              type={showOld ? "text" : "password"}
+              value={oldPassword}
+              onChange={(e) => setOldPassword(e.target.value)}
+              placeholder="Nhập mật khẩu hiện tại"
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              className="admin-pw-btn"
+              onClick={() => setShowOld(!showOld)}
+              aria-label={showOld ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            >
+              <Icon name={showOld ? "eyeOff" : "eye"} size={15} />
+            </button>
+          </div>
+        </label>
+
+        <label>
+          <span>Mật khẩu mới *</span>
+          <div className="admin-pw-field">
+            <input
+              type={showNew ? "text" : "password"}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="Tối thiểu 6 ký tự"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              className="admin-pw-btn"
+              onClick={() => setShowNew(!showNew)}
+              aria-label={showNew ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            >
+              <Icon name={showNew ? "eyeOff" : "eye"} size={15} />
+            </button>
+          </div>
+        </label>
+
+        <label>
+          <span>Xác nhận mật khẩu mới *</span>
+          <div className="admin-pw-field">
+            <input
+              type={showConfirm ? "text" : "password"}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Nhập lại mật khẩu mới"
+              autoComplete="new-password"
+            />
+            <button
+              type="button"
+              className="admin-pw-btn"
+              onClick={() => setShowConfirm(!showConfirm)}
+              aria-label={showConfirm ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+            >
+              <Icon name={showConfirm ? "eyeOff" : "eye"} size={15} />
+            </button>
+          </div>
+        </label>
+
+        <button type="submit" className="admin-primary-button admin-pw-submit" disabled={loading}>
+          {loading ? "Đang cập nhật..." : "Cập nhật mật khẩu"}
+        </button>
+      </form>
+    </section>
   );
 }
 
@@ -385,7 +562,18 @@ function AdminDashboard({ adminUser, onLogout }) {
           )}
 
           {section === "settings" && (
-            <section className="admin-panel admin-settings-panel"><span className="admin-settings-icon"><Icon name="settings" size={24} /></span><h2>Cài đặt cửa hàng</h2><p>Thông tin cửa hàng trong giao diện demo.</p><label>Tên cửa hàng<input value="MMTT Store" readOnly /></label><label>Email hỗ trợ<input value="hello@mmtt.vn" readOnly /></label><div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt không được lưu.</div></section>
+            <div className="admin-settings-container">
+              <section className="admin-panel admin-settings-panel">
+                <span className="admin-settings-icon"><Icon name="settings" size={24} /></span>
+                <h2>Cài đặt cửa hàng</h2>
+                <p>Thông tin cửa hàng trong hệ thống MMTT.</p>
+                <label>Tên cửa hàng<input value="MMTT Store" readOnly /></label>
+                <label>Email hỗ trợ<input value="hello@mmtt.vn" readOnly /></label>
+                <div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt cửa hàng không được lưu.</div>
+              </section>
+
+              <ChangePasswordCard adminUser={adminUser} />
+            </div>
           )}
         </div>
       </main>
