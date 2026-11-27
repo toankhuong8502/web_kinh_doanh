@@ -36,7 +36,7 @@ const pageTitles = {
   products: ["Sản phẩm", "Quản lý danh sách sản phẩm MMTT."],
   inventory: ["Kho hàng", "Theo dõi số lượng tồn kho."],
   customers: ["Khách hàng", "Thông tin khách hàng từ các đơn hàng mẫu."],
-  settings: ["Cài đặt", "Tùy chỉnh thông tin cửa hàng."],
+  settings: ["Cài đặt"],
 };
 
 function Icon({ name, size = 18 }) {
@@ -471,23 +471,18 @@ function AdminDashboard({ adminUser, onLogout }) {
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
-          <button className={section === "settings" ? "active" : ""} onClick={() => setSection("settings")}><Icon name="settings" /><span>Cài đặt</span></button>
-          <div className="admin-profile">
-            <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
-            <div>
-              <strong>{adminUser?.name || "Admin MMTT"}</strong>
-              <small>{adminUser?.role || "Quản trị viên"}</small>
-            </div>
-            <button
-              type="button"
-              className="admin-logout-btn"
-              aria-label="Đăng xuất"
-              title="Đăng xuất khỏi hệ thống"
-              onClick={onLogout}
-            >
-              <Icon name="logout" size={16} />
-            </button>
-          </div>
+          <a
+            className="admin-sidebar-back"
+            href={import.meta.env.BASE_URL || "/"}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo(import.meta.env.BASE_URL || "/");
+            }}
+            title="Quay lại giao diện cửa hàng"
+          >
+            <Icon name="arrow" size={14} />
+            <span>Về cửa hàng</span>
+          </a>
         </div>
       </aside>
 
@@ -497,7 +492,37 @@ function AdminDashboard({ adminUser, onLogout }) {
           <div className="admin-topbar-actions">
             <label className="admin-search"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm kiếm..." aria-label="Tìm kiếm" /><kbd>⌘ K</kbd></label>
             <button className="admin-notification" aria-label="Thông báo"><Icon name="bell" size={18} /><i /></button>
-            <span className="admin-demo-chip">BẢN DEMO</span>
+
+            <button
+              type="button"
+              className={`admin-topbar-btn ${section === "settings" ? "active" : ""}`}
+              onClick={() => setSection("settings")}
+              title="Cài đặt hệ thống & đổi mật khẩu"
+            >
+              <Icon name="settings" size={16} />
+              <span>Cài đặt</span>
+            </button>
+
+            <div className="admin-topbar-divider" />
+
+            <div className="admin-topbar-profile" title={`Tài khoản: ${adminUser?.name || "Admin MMTT"}`}>
+              <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
+              <div className="admin-topbar-profile-info">
+                <strong>{adminUser?.name || "Admin MMTT"}</strong>
+                <small>{adminUser?.role || "Quản trị viên"}</small>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="admin-logout-btn topbar-logout-btn"
+              aria-label="Đăng xuất"
+              title="Đăng xuất khỏi hệ thống"
+              onClick={onLogout}
+            >
+              <Icon name="logout" size={15} />
+              <span>Đăng xuất</span>
+            </button>
           </div>
         </header>
 
@@ -563,14 +588,7 @@ function AdminDashboard({ adminUser, onLogout }) {
 
           {section === "settings" && (
             <div className="admin-settings-container">
-              <section className="admin-panel admin-settings-panel">
-                <span className="admin-settings-icon"><Icon name="settings" size={24} /></span>
-                <h2>Cài đặt cửa hàng</h2>
-                <p>Thông tin cửa hàng trong hệ thống MMTT.</p>
-                <label>Tên cửa hàng<input value="MMTT Store" readOnly /></label>
-                <label>Email hỗ trợ<input value="hello@mmtt.vn" readOnly /></label>
-                <div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt cửa hàng không được lưu.</div>
-              </section>
+
 
               <ChangePasswordCard adminUser={adminUser} />
             </div>
