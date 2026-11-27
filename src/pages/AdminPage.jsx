@@ -159,8 +159,7 @@ function OrderModal({ order, onClose, onStatusChange }) {
   );
 }
 
-function AdminPage() {
-  const [adminUser, setAdminUser] = useState(getStoredAdminAuth);
+function AdminDashboard({ adminUser, onLogout }) {
   const [section, setSection] = useState("overview");
   const [query, setQuery] = useState("");
   const [orderFilter, setOrderFilter] = useState("Tất cả");
@@ -169,23 +168,6 @@ function AdminPage() {
   const [orderRows, setOrderRows] = useState(initialOrders);
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
-
-  useEffect(() => {
-    function handleAuthChange(e) {
-      setAdminUser(e.detail);
-    }
-    window.addEventListener("mmtt:auth_change", handleAuthChange);
-    return () => window.removeEventListener("mmtt:auth_change", handleAuthChange);
-  }, []);
-
-  function handleLogout() {
-    clearStoredAdminAuth();
-    setAdminUser(null);
-  }
-
-  if (!adminUser) {
-    return <AdminLoginPage onLoginSuccess={(user) => setAdminUser(user)} />;
-  }
 
   const matchingProducts = useMemo(() => productRows.filter((product) => {
     const searchMatches = `${product.name} ${product.category} ${product.sku}`.toLowerCase().includes(query.toLowerCase());
@@ -324,7 +306,7 @@ function AdminPage() {
               className="admin-logout-btn"
               aria-label="Đăng xuất"
               title="Đăng xuất khỏi hệ thống"
-              onClick={handleLogout}
+              onClick={onLogout}
             >
               <Icon name="logout" size={16} />
             </button>
@@ -412,6 +394,29 @@ function AdminPage() {
       {selectedOrder && <OrderModal order={selectedOrder} onClose={() => setSelectedOrder(null)} onStatusChange={updateOrderStatus} />}
     </div>
   );
+}
+
+function AdminPage() {
+  const [adminUser, setAdminUser] = useState(getStoredAdminAuth);
+
+  useEffect(() => {
+    function handleAuthChange(e) {
+      setAdminUser(e.detail);
+    }
+    window.addEventListener("mmtt:auth_change", handleAuthChange);
+    return () => window.removeEventListener("mmtt:auth_change", handleAuthChange);
+  }, []);
+
+  function handleLogout() {
+    clearStoredAdminAuth();
+    setAdminUser(null);
+  }
+
+  if (!adminUser) {
+    return <AdminLoginPage onLoginSuccess={(user) => setAdminUser(user)} />;
+  }
+
+  return <AdminDashboard adminUser={adminUser} onLogout={handleLogout} />;
 }
 
 export default AdminPage;
