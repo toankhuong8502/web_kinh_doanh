@@ -283,7 +283,7 @@ function AdminDashboard({ adminUser, onLogout }) {
           aria-label="Quay lại cửa hàng"
         >
           <span className="admin-brand-mark">M</span>
-          <span><strong>MỘC MÂY</strong><small>QUẢN TRỊ CỬA HÀNG</small></span>
+          <span><strong>MMTT</strong><small>QUẢN TRỊ CỬA HÀNG</small></span>
         </a>
         <div className="admin-nav-label">MENU CHÍNH</div>
         <nav className="admin-navigation" aria-label="Điều hướng quản trị">
@@ -385,7 +385,7 @@ function AdminDashboard({ adminUser, onLogout }) {
           )}
 
           {section === "settings" && (
-            <section className="admin-panel admin-settings-panel"><span className="admin-settings-icon"><Icon name="settings" size={24} /></span><h2>Cài đặt cửa hàng</h2><p>Thông tin cửa hàng trong giao diện demo.</p><label>Tên cửa hàng<input value="Mộc Mây Store" readOnly /></label><label>Email hỗ trợ<input value="hello@mocmay.vn" readOnly /></label><div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt không được lưu.</div></section>
+            <section className="admin-panel admin-settings-panel"><span className="admin-settings-icon"><Icon name="settings" size={24} /></span><h2>Cài đặt cửa hàng</h2><p>Thông tin cửa hàng trong giao diện demo.</p><label>Tên cửa hàng<input value="MMTT Store" readOnly /></label><label>Email hỗ trợ<input value="hello@mmtt.vn" readOnly /></label><div className="admin-demo-note">Bản demo chỉ hiển thị giao diện, cài đặt không được lưu.</div></section>
           )}
         </div>
       </main>

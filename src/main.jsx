@@ -21,7 +21,7 @@ function Root() {
       const isAdmin = checkIsAdminRoute();
       setIsAdminRoute(isAdmin);
       document.title = isAdmin
-        ? "Quản trị cửa hàng — Mộc Mây"
+        ? "Quản trị cửa hàng — MMTT"
         : "MMTT — Mỹ phẩm & Quần áo nữ";
     }
 

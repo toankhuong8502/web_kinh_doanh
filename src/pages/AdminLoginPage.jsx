@@ -51,14 +51,14 @@ export default function AdminLoginPage({ onLoginSuccess }) {
         if (response.status === 404) {
           // Backend API hasn't been redeployed with the new AuthController yet
           if (
-            (trimmedUser.toLowerCase() === "admin" || trimmedUser.toLowerCase() === "admin@mocmay.vn") &&
+            (trimmedUser.toLowerCase() === "admin" || trimmedUser.toLowerCase() === "admin@mmtt.vn" || trimmedUser.toLowerCase() === "admin@mocmay.vn") &&
             (trimmedPass === "Admin@123456" || trimmedPass === "admin")
           ) {
             const fallbackSession = {
               id: "00000000-0000-0000-0000-000000000001",
               username: "admin",
               name: "Admin MMTT",
-              email: "admin@mocmay.vn",
+              email: "admin@mmtt.vn",
               role: "Quản trị viên",
               token: "dev-admin-fallback-token",
               remember: rememberMe,
@@ -112,7 +112,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           <div className="admin-login-brand">
             <span className="admin-brand-mark">M</span>
             <div>
-              <strong>MỘC MÂY</strong>
+              <strong>MMTT</strong>
               <small>QUẢN TRỊ CỬA HÀNG</small>
             </div>
           </div>
