@@ -214,36 +214,9 @@ export default function AdminLoginPage({ onLoginSuccess }) {
             </button>
           </form>
 
-          <div className="admin-login-hint">
-            <div className="admin-login-hint-content">
-              <strong>Tài khoản thử nghiệm:</strong>
-              <code>admin</code> / <code>Admin@123456</code>
-            </div>
-            <button
-              type="button"
-              className="admin-quickfill-btn"
-              onClick={handleQuickFill}
-            >
-              Điền nhanh
-            </button>
-          </div>
 
-          <div className="admin-login-footer">
-            <a
-              href={import.meta.env.BASE_URL || "/"}
-              className="admin-back-link"
-              onClick={(e) => {
-                e.preventDefault();
-                navigateTo(import.meta.env.BASE_URL || "/");
-              }}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-              </svg>
-              Quay lại cửa hàng
-            </a>
-          </div>
+
+
         </div>
       </div>
     </div>
