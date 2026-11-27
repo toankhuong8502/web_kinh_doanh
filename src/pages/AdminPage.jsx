@@ -36,7 +36,7 @@ const pageTitles = {
   products: ["Sản phẩm", "Quản lý danh sách sản phẩm MMTT."],
   inventory: ["Kho hàng", "Theo dõi số lượng tồn kho."],
   customers: ["Khách hàng", "Thông tin khách hàng từ các đơn hàng mẫu."],
-  settings: ["Cài đặt", "Tùy chỉnh thông tin cửa hàng."],
+  settings: ["Cài đặt", "Tùy chỉnh thông tin cửa hàng và đổi mật khẩu."],
 };
 
 function Icon({ name, size = 18 }) {
@@ -471,23 +471,18 @@ function AdminDashboard({ adminUser, onLogout }) {
           ))}
         </nav>
         <div className="admin-sidebar-bottom">
-          <button className={section === "settings" ? "active" : ""} onClick={() => setSection("settings")}><Icon name="settings" /><span>Cài đặt</span></button>
-          <div className="admin-profile">
-            <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
-            <div>
-              <strong>{adminUser?.name || "Admin MMTT"}</strong>
-              <small>{adminUser?.role || "Quản trị viên"}</small>
-            </div>
-            <button
-              type="button"
-              className="admin-logout-btn"
-              aria-label="Đăng xuất"
-              title="Đăng xuất khỏi hệ thống"
-              onClick={onLogout}
-            >
-              <Icon name="logout" size={16} />
-            </button>
-          </div>
+          <a
+            className="admin-sidebar-back-link"
+            href={import.meta.env.BASE_URL || "/"}
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo(import.meta.env.BASE_URL || "/");
+            }}
+            title="Quay lại cửa hàng MMTT"
+          >
+            <Icon name="arrow" size={14} />
+            <span>Về cửa hàng</span>
+          </a>
         </div>
       </aside>
 
@@ -497,7 +492,37 @@ function AdminDashboard({ adminUser, onLogout }) {
           <div className="admin-topbar-actions">
             <label className="admin-search"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm kiếm..." aria-label="Tìm kiếm" /><kbd>⌘ K</kbd></label>
             <button className="admin-notification" aria-label="Thông báo"><Icon name="bell" size={18} /><i /></button>
-            <span className="admin-demo-chip">BẢN DEMO</span>
+
+            <span className="admin-topbar-divider" />
+
+            <button
+              type="button"
+              className={`admin-header-btn ${section === "settings" ? "active" : ""}`}
+              onClick={() => { setSection("settings"); setQuery(""); }}
+              title="Cài đặt hệ thống & đổi mật khẩu"
+            >
+              <Icon name="settings" size={15} />
+              <span>Cài đặt</span>
+            </button>
+
+            <div className="admin-header-profile" title={`Tài khoản: ${adminUser?.name || "Admin MMTT"}`}>
+              <span className="admin-profile-avatar">{adminUser?.name?.charAt(0) || "A"}</span>
+              <div className="admin-header-profile-text">
+                <strong>{adminUser?.name || "Admin MMTT"}</strong>
+                <small>{adminUser?.role || "Quản trị viên"}</small>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className="admin-header-logout"
+              aria-label="Đăng xuất"
+              title="Đăng xuất khỏi hệ thống"
+              onClick={onLogout}
+            >
+              <Icon name="logout" size={15} />
+              <span>Đăng xuất</span>
+            </button>
           </div>
         </header>
 
