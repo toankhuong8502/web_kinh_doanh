@@ -1,93 +1,121 @@
 import { useEffect, useMemo, useState } from "react";
-import { StoreFooter } from "@/components/public/StoreFooter";
-import { StoreHeader } from "@/components/public/StoreHeader";
-import { HomePage } from "@/pages/public/HomePage";
-import { ProductsPage } from "@/pages/public/ProductsPage";
-import { ProductDetailPage } from "@/pages/public/ProductDetailPage";
-import { CategoriesPage } from "@/pages/public/CategoriesPage";
-import { CartPage } from "@/pages/public/CartPage";
-import { OffersPage } from "@/pages/public/OffersPage";
-import { ContactPage } from "@/pages/public/ContactPage";
-import { ROUTES } from "@/lib/constants/routes";
-import { fetchCategories, fetchProducts } from "@/lib/api/sanPham";
-import { useCartStore } from "@/stores/useCartStore";
-import { useAppStore } from "@/stores/useAppStore";
+import StoreFooter from "./components/StoreFooter";
+import StoreHeader from "./components/StoreHeader";
+import ContactPage from "./pages/ContactPage";
+import CartPage from "./pages/CartPage";
+import CategoriesPage from "./pages/CategoriesPage";
+import HomePage from "./pages/HomePage";
+import OffersPage from "./pages/OffersPage";
+import ProductDetailPage from "./pages/ProductDetailPage";
+import ProductsPage from "./pages/ProductsPage";
+import { cartStorageKey, priceValue, products, readSavedCart } from "./data/store";
 
 function scrollToTop() {
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
-export default function App() {
-  const [currentPage, setCurrentPage] = useState(ROUTES.STORE.HOME);
+function App() {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("Tất cả");
+  const [currentPage, setCurrentPage] = useState("home");
+  const [cartItems, setCartItems] = useState(readSavedCart);
+  const [notice, setNotice] = useState("");
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [quantity, setQuantity] = useState(1);
+  const [selectedSize, setSelectedSize] = useState("M");
 
-  const [products, setProducts] = useState([]);
-  const [categories, setCategories] = useState([]);
-
-  const cartCount = useCartStore((state) => state.getCount());
-  const addItem = useCartStore((state) => state.addItem);
-  const notice = useAppStore((state) => state.notice);
-  const showNotice = useAppStore((state) => state.showNotice);
+  const filteredProducts = useMemo(
+    () => products.filter((product) => {
+      const matchesCategory = category === "Tất cả" || product.category === category;
+      const matchesQuery = `${product.name} ${product.category}`.toLowerCase().includes(query.toLowerCase());
+      return matchesCategory && matchesQuery;
+    }),
+    [category, query],
+  );
+  const cartCount = cartItems.reduce((count, item) => count + item.quantity, 0);
+  const cartSubtotal = cartItems.reduce((total, item) => {
+    const product = products.find((entry) => entry.name === item.name);
+    return total + (product ? priceValue(product.price) * item.quantity : 0);
+  }, 0);
 
   useEffect(() => {
-    let active = true;
+    try {
+      window.localStorage.setItem(cartStorageKey, JSON.stringify(cartItems));
+    } catch (error) {
+      console.error("Không thể lưu giỏ hàng:", error);
+      showNotice("Không thể lưu giỏ hàng trên thiết bị này.");
+    }
+  }, [cartItems]);
 
-    Promise.all([
-      fetchCategories().catch(() => []),
-      fetchProducts({ pageSize: 50 }).catch(() => ({ items: [] })),
-    ]).then(([cats, prods]) => {
-      if (!active) return;
-      if (cats && cats.length > 0) setCategories(cats);
-      if (prods?.items && prods.items.length > 0) setProducts(prods.items);
-    });
+  function showNotice(message) {
+    setNotice(message);
+    window.setTimeout(() => setNotice(""), 2600);
+  }
 
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      const matchesCat = category === "Tất cả" || p.category === category;
-      const matchesSearch = `${p.name} ${p.category}`.toLowerCase().includes(query.toLowerCase());
-      return matchesCat && matchesSearch;
-    });
-  }, [products, category, query]);
-
-  function navigate(page) {
+  function showPage(page) {
     setCurrentPage(page);
     scrollToTop();
   }
 
-  function handleSelectCategory(catName) {
+  function showAllProducts() {
     setQuery("");
-    setCategory(catName);
-    navigate(ROUTES.STORE.PRODUCTS);
-  }
-
-  function handleSearch(searchQuery) {
-    setQuery(searchQuery);
     setCategory("Tất cả");
-    navigate(ROUTES.STORE.PRODUCTS);
+    showPage("products");
   }
 
-  function handleOpenProduct(product) {
+  function chooseCategory(name) {
+    setQuery("");
+    setCategory(name);
+    showPage("products");
+  }
+
+  function showSearchResults(value) {
+    setQuery(value);
+    setCategory("Tất cả");
+    setCurrentPage("products");
+  }
+
+  function openProduct(product) {
     setSelectedProduct(product);
-    navigate(ROUTES.STORE.DETAIL);
+    setQuantity(1);
+    setSelectedSize("M");
+    showPage("detail");
   }
 
-  function handleAddToCart(product, amount = 1, size = "M", checkout = false) {
-    addItem(product, amount, size);
-    if (checkout) {
-      navigate(ROUTES.STORE.CART);
-    }
-    showNotice(
-      checkout
-        ? `${product.name} đã được thêm vào giỏ hàng.`
-        : `Đã thêm ${product.name} × ${amount} vào giỏ hàng.`
-    );
+  function addProductToCart(product, amount = 1, checkout = false) {
+    const size = product.category === "Quần áo nữ" ? selectedSize : "";
+    setCartItems((items) => {
+      const existing = items.find((item) => item.name === product.name && item.size === size);
+      if (existing) {
+        return items.map((item) => item === existing
+          ? { ...item, quantity: Math.min(product.stock, item.quantity + amount) }
+          : item);
+      }
+      return [...items, { name: product.name, quantity: Math.min(product.stock, amount), size }];
+    });
+    if (checkout) setCurrentPage("cart");
+    showNotice(checkout
+      ? `${product.name} đã được thêm vào giỏ hàng.`
+      : `Đã thêm ${product.name} × ${amount} vào giỏ hàng.`);
+  }
+
+  function updateCartQuantity(name, size, amount) {
+    const product = products.find((item) => item.name === name);
+    if (!product) return;
+    setCartItems((items) => items.map((item) =>
+      item.name === name && item.size === size
+        ? { ...item, quantity: Math.max(1, Math.min(product.stock, amount)) }
+        : item,
+    ));
+  }
+
+  function removeCartItem(name, size) {
+    setCartItems((items) => items.filter((item) => item.name !== name || item.size !== size));
+  }
+
+  function returnToProducts() {
+    setCurrentPage("products");
+    scrollToTop();
   }
 
   return (
@@ -96,70 +124,72 @@ export default function App() {
         currentPage={currentPage}
         cartCount={cartCount}
         query={query}
-        onNavigate={navigate}
-        onSearch={handleSearch}
+        onHome={() => showPage("home")}
+        onProducts={showAllProducts}
+        onCategories={() => showPage("categories")}
+        onOffers={() => showPage("offers")}
+        onContact={() => showPage("contact")}
+        onCart={() => showPage("cart")}
+        onSearch={showSearchResults}
         onNotice={showNotice}
       />
 
-      <main className="store-main">
-        {currentPage === ROUTES.STORE.HOME && (
-          <HomePage
-            categories={categories}
-            products={products}
-            onSelectCategory={handleSelectCategory}
-            onOpenProduct={handleOpenProduct}
-            onAddToCart={(prod) => handleAddToCart(prod, 1, "M", false)}
-            onFavorite={() => showNotice("Đã thêm vào danh sách yêu thích.")}
-            onNavigate={navigate}
-          />
-        )}
-
-        {currentPage === ROUTES.STORE.CATEGORIES && (
-          <CategoriesPage
-            categories={categories}
-            onNavigate={navigate}
-            onSelectCategory={handleSelectCategory}
-          />
-        )}
-
-        {currentPage === ROUTES.STORE.PRODUCTS && (
-          <ProductsPage
-            category={category}
-            categories={categories}
-            query={query}
-            filteredProducts={filteredProducts}
-            onNavigate={navigate}
-            onSelectCategory={handleSelectCategory}
-            onOpenProduct={handleOpenProduct}
-            onAddToCart={(prod) => handleAddToCart(prod, 1, "M", false)}
-            onFavorite={() => showNotice("Đã thêm vào danh sách yêu thích.")}
-          />
-        )}
-
-        {currentPage === ROUTES.STORE.DETAIL && (
-          <ProductDetailPage
-            product={selectedProduct}
-            onNavigate={navigate}
-            onSelectCategory={handleSelectCategory}
-            onAddToCart={handleAddToCart}
-          />
-        )}
-
-        {currentPage === ROUTES.STORE.CART && (
-          <CartPage onNavigate={navigate} />
-        )}
-
-        {currentPage === ROUTES.STORE.OFFERS && (
-          <OffersPage onNavigate={navigate} />
-        )}
-
-        {currentPage === ROUTES.STORE.CONTACT && (
-          <ContactPage onNavigate={navigate} />
-        )}
+      <main
+        id={currentPage === "categories" ? "danh-muc" : currentPage === "products" ? "san-pham" : currentPage === "offers" ? "uu-dai" : currentPage === "contact" ? "lien-he" : currentPage === "cart" ? "gio-hang" : "trang-chu"}
+        className="store-main"
+      >
+        {currentPage === "home" && <HomePage
+          onSelectCategory={chooseCategory}
+          onOpenProduct={openProduct}
+          onAddToCart={(product) => addProductToCart(product)}
+          onFavorite={() => showNotice("Đã thêm vào danh sách yêu thích.")}
+          onShowCategories={() => showPage("categories")}
+          onShowProducts={showAllProducts}
+        />}
+        {currentPage === "categories" && <CategoriesPage onHome={() => showPage("home")} onSelectCategory={chooseCategory} />}
+        {currentPage === "products" && <ProductsPage
+          category={category}
+          query={query}
+          filteredProducts={filteredProducts}
+          onHome={() => showPage("home")}
+          onSelectCategory={(name) => {
+            setCategory(name);
+            setQuery("");
+          }}
+          onOpenProduct={openProduct}
+          onAddToCart={(product) => addProductToCart(product)}
+          onFavorite={() => showNotice("Đã thêm vào danh sách yêu thích.")}
+        />}
+        {currentPage === "detail" && <ProductDetailPage
+          product={selectedProduct}
+          selectedSize={selectedSize}
+          quantity={quantity}
+          onHome={() => showPage("home")}
+          onProducts={returnToProducts}
+          onSelectCategory={chooseCategory}
+          onSelectSize={setSelectedSize}
+          onChangeQuantity={setQuantity}
+          onAddToCart={() => selectedProduct && addProductToCart(selectedProduct, quantity)}
+          onBuyNow={() => selectedProduct && addProductToCart(selectedProduct, quantity, true)}
+        />}
+        {currentPage === "cart" && <CartPage
+          cartItems={cartItems}
+          cartCount={cartCount}
+          cartSubtotal={cartSubtotal}
+          onHome={() => showPage("home")}
+          onProducts={showAllProducts}
+          onUpdateQuantity={updateCartQuantity}
+          onRemoveItem={removeCartItem}
+          onCheckout={() => showNotice("Đây là bản mockup; chức năng đặt hàng và thanh toán sẽ được kết nối sau.")}
+        />}
+        {currentPage === "offers" && <OffersPage />}
+        {currentPage === "contact" && <ContactPage />}
       </main>
 
-      <StoreFooter onNavigate={navigate} />
+      <StoreFooter onHome={() => showPage("home")} />
       {notice && <div role="status" className="store-toast">{notice}</div>}
     </div>
   );
 }
+
+export default App;

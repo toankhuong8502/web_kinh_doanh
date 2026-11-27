@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import AdminPage from "@/pages/admin/AdminPage.jsx";
-import App from "@/App.jsx";
+import AdminPage from "./pages/AdminPage.jsx";
+import App from "./App.jsx";
 import "./styles.css";
 
 const pathname = window.location.pathname.replace(/\/+$/, "");
