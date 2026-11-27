@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { navigateTo } from "../utils/navigation";
+import { setStoredAdminAuth } from "../utils/auth";
 import "./admin.css";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
@@ -62,15 +64,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
               remember: rememberMe,
               loggedInAt: new Date().toISOString(),
             };
-            try {
-              if (rememberMe) {
-                localStorage.setItem("mmtt:admin:auth", JSON.stringify(fallbackSession));
-              } else {
-                sessionStorage.setItem("mmtt:admin:auth", JSON.stringify(fallbackSession));
-              }
-            } catch {
-              // ignore
-            }
+            setStoredAdminAuth(fallbackSession, rememberMe);
             onLoginSuccess(fallbackSession);
             return;
           }
@@ -100,16 +94,7 @@ export default function AdminLoginPage({ onLoginSuccess }) {
         loggedInAt: new Date().toISOString(),
       };
 
-      try {
-        if (rememberMe) {
-          localStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
-        } else {
-          sessionStorage.setItem("mmtt:admin:auth", JSON.stringify(sessionData));
-        }
-      } catch {
-        // ignore storage quota error
-      }
-
+      setStoredAdminAuth(sessionData, rememberMe);
       onLoginSuccess(sessionData);
     } catch (err) {
       console.error("Login API request failed:", err);
@@ -244,7 +229,14 @@ export default function AdminLoginPage({ onLoginSuccess }) {
           </div>
 
           <div className="admin-login-footer">
-            <a href={import.meta.env.BASE_URL} className="admin-back-link">
+            <a
+              href={import.meta.env.BASE_URL || "/"}
+              className="admin-back-link"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo(import.meta.env.BASE_URL || "/");
+              }}
+            >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <line x1="19" y1="12" x2="5" y2="12" />
                 <polyline points="12 19 5 12 12 5" />

@@ -1,5 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { categories, products, formatPrice, priceValue } from "../data/store";
+import { navigateTo } from "../utils/navigation";
+import { getStoredAdminAuth, clearStoredAdminAuth } from "../utils/auth";
 import AdminLoginPage from "./AdminLoginPage.jsx";
 import "./admin.css";
 
@@ -157,18 +159,6 @@ function OrderModal({ order, onClose, onStatusChange }) {
   );
 }
 
-function getStoredAdminAuth() {
-  try {
-    const local = localStorage.getItem("mmtt:admin:auth");
-    if (local) return JSON.parse(local);
-    const session = sessionStorage.getItem("mmtt:admin:auth");
-    if (session) return JSON.parse(session);
-  } catch {
-    return null;
-  }
-  return null;
-}
-
 function AdminPage() {
   const [adminUser, setAdminUser] = useState(getStoredAdminAuth);
   const [section, setSection] = useState("overview");
@@ -180,13 +170,16 @@ function AdminPage() {
   const [editingProduct, setEditingProduct] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
 
-  function handleLogout() {
-    try {
-      localStorage.removeItem("mmtt:admin:auth");
-      sessionStorage.removeItem("mmtt:admin:auth");
-    } catch {
-      // ignore
+  useEffect(() => {
+    function handleAuthChange(e) {
+      setAdminUser(e.detail);
     }
+    window.addEventListener("mmtt:auth_change", handleAuthChange);
+    return () => window.removeEventListener("mmtt:auth_change", handleAuthChange);
+  }, []);
+
+  function handleLogout() {
+    clearStoredAdminAuth();
     setAdminUser(null);
   }
 
@@ -298,7 +291,18 @@ function AdminPage() {
   return (
     <div className="admin-shell">
       <aside className="admin-sidebar">
-        <a className="admin-brand" href={import.meta.env.BASE_URL} aria-label="Quay lại cửa hàng"><span className="admin-brand-mark">M</span><span><strong>MỘC MÂY</strong><small>QUẢN TRỊ CỬA HÀNG</small></span></a>
+        <a
+          className="admin-brand"
+          href={import.meta.env.BASE_URL || "/"}
+          onClick={(e) => {
+            e.preventDefault();
+            navigateTo(import.meta.env.BASE_URL || "/");
+          }}
+          aria-label="Quay lại cửa hàng"
+        >
+          <span className="admin-brand-mark">M</span>
+          <span><strong>MỘC MÂY</strong><small>QUẢN TRỊ CỬA HÀNG</small></span>
+        </a>
         <div className="admin-nav-label">MENU CHÍNH</div>
         <nav className="admin-navigation" aria-label="Điều hướng quản trị">
           {navigation.map((item) => (

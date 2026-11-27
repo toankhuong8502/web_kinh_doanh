@@ -1,4 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { Icon } from "./StoreUi";
+import { navigateTo } from "../utils/navigation";
+import { getStoredAdminAuth, clearStoredAdminAuth } from "../utils/auth";
 
 export default function StoreHeader({
   currentPage,
@@ -13,6 +16,28 @@ export default function StoreHeader({
   onSearch,
   onNotice,
 }) {
+  const [currentUser, setCurrentUser] = useState(getStoredAdminAuth);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
+  const accountRef = useRef(null);
+
+  useEffect(() => {
+    function handleAuthChange(e) {
+      setCurrentUser(e.detail);
+    }
+    window.addEventListener("mmtt:auth_change", handleAuthChange);
+    return () => window.removeEventListener("mmtt:auth_change", handleAuthChange);
+  }, []);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (accountRef.current && !accountRef.current.contains(event.target)) {
+        setShowAccountMenu(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const activePage = currentPage === "detail" ? "products" : currentPage;
 
   return (
@@ -47,7 +72,76 @@ export default function StoreHeader({
             <input value={query} onChange={(event) => onSearch(event.target.value)} placeholder="Tìm kiếm sản phẩm..." aria-label="Tìm kiếm sản phẩm" />
             <button type="submit" className="shop-search-toggle" aria-label="Tìm kiếm"><Icon name="search" size={16} /></button>
           </form>
-          <button className="header-icon" aria-label="Tài khoản" onClick={() => onNotice("Chào mừng bạn đến với MMTT!")}><Icon name="user" /></button>
+
+          <div className="header-account-wrap" ref={accountRef}>
+            <button
+              className={`header-icon ${currentUser ? "header-icon-active" : ""}`}
+              aria-label="Tài khoản"
+              title={currentUser ? `Tài khoản: ${currentUser.name || currentUser.username}` : "Tài khoản quản trị"}
+              onClick={() => setShowAccountMenu((prev) => !prev)}
+            >
+              <Icon name="user" />
+              {currentUser && <span className="header-user-dot" />}
+            </button>
+
+            {showAccountMenu && (
+              <div className="header-account-dropdown">
+                {currentUser ? (
+                  <>
+                    <div className="account-dropdown-user">
+                      <span className="account-dropdown-avatar">
+                        {(currentUser.name || currentUser.username || "A").charAt(0).toUpperCase()}
+                      </span>
+                      <div>
+                        <strong>{currentUser.name || currentUser.username}</strong>
+                        <small>{currentUser.role || "Quản trị viên"}</small>
+                      </div>
+                    </div>
+                    <div className="account-dropdown-divider" />
+                    <button
+                      type="button"
+                      className="account-dropdown-item"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        navigateTo("?admin=1");
+                      }}
+                    >
+                      <span>Trang quản trị</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="account-dropdown-item logout-item"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        clearStoredAdminAuth();
+                        if (onNotice) onNotice("Đã đăng xuất thành công.");
+                      }}
+                    >
+                      <span>Đăng xuất</span>
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="account-dropdown-guest">
+                      <strong>Tài khoản Quản trị</strong>
+                      <p>Đăng nhập để vào hệ thống quản lý cửa hàng</p>
+                    </div>
+                    <button
+                      type="button"
+                      className="account-dropdown-login-btn"
+                      onClick={() => {
+                        setShowAccountMenu(false);
+                        navigateTo("?admin=1");
+                      }}
+                    >
+                      Đăng nhập Quản trị
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+
           <button className="header-icon cart-button" aria-label={`Mở giỏ hàng, ${cartCount} sản phẩm`} onClick={onCart}><Icon name="cart" /><span>{cartCount}</span></button>
         </div>
       </header>
