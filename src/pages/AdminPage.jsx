@@ -673,7 +673,7 @@ function AdminDashboard({ adminUser, onLogout }) {
       if (!res.ok) {
         throw new Error(json?.message || "Cập nhật sản phẩm thất bại.");
       }
-      const updated = json?.data;
+      const updated = json?.data || json?.value?.data;
       setProductRows((rows) => rows.map((row) => row.id === editingProduct.id
         ? {
             ...row,
@@ -704,7 +704,7 @@ function AdminDashboard({ adminUser, onLogout }) {
       if (!res.ok) {
         throw new Error(json?.message || "Thêm sản phẩm thất bại.");
       }
-      const created = json?.data;
+      const created = json?.data || json?.value?.data;
       const newId = created?.id || (Math.max(0, ...productRows.map((row) => row.id)) + 1);
       setProductRows((rows) => [{
         id: newId,
