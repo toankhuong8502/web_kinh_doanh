@@ -106,36 +106,92 @@ function ProductThumbnail({ product }) {
   return <img className="admin-product-thumb" src={`https://images.unsplash.com/${product.image}?auto=format&fit=crop&w=120&q=75`} alt="" />;
 }
 
-function ProductModal({ product, onClose, onSave }) {
-  function submit(event) {
+function ProductModal({ product, onClose, onSave, onDelete }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function submit(event) {
     event.preventDefault();
+    setError(null);
     const formData = new FormData(event.currentTarget);
-    onSave({
-      name: String(formData.get("name")).trim(),
-      category: String(formData.get("category")),
-      amount: Number(formData.get("price")),
-      oldAmount: Number(formData.get("oldPrice")) || 0,
-      stock: Number(formData.get("stock")),
-    });
+    const name = String(formData.get("name")).trim();
+    const category = String(formData.get("category"));
+    const price = Number(formData.get("price"));
+    const oldPrice = Number(formData.get("oldPrice")) || null;
+    const stock = Math.max(0, Number(formData.get("stock")));
+
+    if (!name) {
+      setError("Vui lòng nhập tên sản phẩm.");
+      return;
+    }
+    if (price <= 0) {
+      setError("Giá bán phải lớn hơn 0.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await onSave({
+        name,
+        category,
+        amount: price,
+        oldAmount: oldPrice,
+        stock,
+      });
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Lưu sản phẩm thất bại. Vui lòng thử lại.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!product || !onDelete) return;
+    if (!window.confirm(`Bạn có chắc chắn muốn xóa sản phẩm "${product.name}"?`)) return;
+    setLoading(true);
+    try {
+      await onDelete(product.id);
+      onClose();
+    } catch (err) {
+      setError(err?.message || "Xóa sản phẩm thất bại.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
-    <div className="admin-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+    <div className="admin-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !loading && onClose()}>
       <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
         <div className="admin-modal-heading">
-          <div><span className="admin-eyebrow">QUẢN LÝ DANH MỤC</span><h2 id="product-modal-title">{product ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới"}</h2></div>
-          <button className="admin-icon-button" aria-label="Đóng" onClick={onClose}><Icon name="close" /></button>
+          <div><span className="admin-eyebrow">QUẢN LÝ SẢN PHẨM</span><h2 id="product-modal-title">{product ? "Chỉnh sửa sản phẩm" : "Thêm sản phẩm mới"}</h2></div>
+          <button className="admin-icon-button" aria-label="Đóng" onClick={onClose} disabled={loading}><Icon name="close" /></button>
         </div>
+        {error && (
+          <div className="admin-settings-alert alert-error" role="alert" style={{ marginBottom: 14 }}>
+            <Icon name="close" size={16} />
+            <span>{error}</span>
+          </div>
+        )}
         <form onSubmit={submit}>
-          <label>Tên sản phẩm<input name="name" required maxLength="120" defaultValue={product?.name ?? ""} placeholder="Ví dụ: Serum dưỡng ẩm" /></label>
+          <label>Tên sản phẩm<input name="name" required maxLength="120" defaultValue={product?.name ?? ""} placeholder="Ví dụ: Serum dưỡng ẩm MMTT" /></label>
           <label>Danh mục<select name="category" defaultValue={product?.category ?? categories[0].name}>{categories.map((category) => <option key={category.name}>{category.name}</option>)}</select></label>
           <div className="admin-form-row">
             <label>Giá bán (đ)<input name="price" type="number" min="1000" step="1000" required defaultValue={product?.amount ?? ""} placeholder="299000" /></label>
             <label>Giá gốc (đ)<input name="oldPrice" type="number" min="0" step="1000" defaultValue={product?.oldAmount ?? ""} placeholder="390000" /></label>
           </div>
-          <label>Số lượng tồn<input name="stock" type="number" min="0" max="99999" required defaultValue={product?.stock ?? 0} /></label>
-          <p className="admin-demo-note">Đây là bản demo. Dữ liệu chỉ được cập nhật trong phiên hiện tại.</p>
-          <div className="admin-modal-actions"><button type="button" className="admin-secondary-button" onClick={onClose}>Hủy</button><button type="submit" className="admin-primary-button">{product ? "Lưu thay đổi" : "Thêm sản phẩm"}</button></div>
+          <label>Số lượng tồn kho<input name="stock" type="number" min="0" max="99999" required defaultValue={product?.stock ?? 0} /></label>
+          <div className="admin-modal-actions" style={{ justifyContent: "space-between" }}>
+            {product ? (
+              <button type="button" className="admin-secondary-button" style={{ color: "#bd4a44", borderColor: "#f8d7d5" }} onClick={handleDelete} disabled={loading}>
+                Xóa sản phẩm
+              </button>
+            ) : <span />}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button type="button" className="admin-secondary-button" onClick={onClose} disabled={loading}>Hủy</button>
+              <button type="submit" className="admin-primary-button" disabled={loading}>{loading ? "Đang lưu..." : product ? "Lưu thay đổi" : "Thêm sản phẩm"}</button>
+            </div>
+          </div>
         </form>
       </section>
     </div>
@@ -563,26 +619,122 @@ function AdminDashboard({ adminUser, onLogout }) {
       ? "Chào buổi chiều"
       : "Chào buổi tối";
 
-  function saveProduct(values) {
+  const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
+
+  useEffect(() => {
+    let active = true;
+    async function loadProducts() {
+      try {
+        const res = await fetch(`${API_BASE_URL}/api/products?pageSize=200`);
+        if (res.ok) {
+          const json = await res.json();
+          const items = json?.data?.items || json?.items;
+          if (Array.isArray(items) && items.length > 0 && active) {
+            const mapped = items.map((p) => ({
+              id: p.id,
+              name: p.name,
+              sku: `MM-${String(p.id).padStart(3, "0")}`,
+              category: p.category,
+              amount: p.price,
+              oldAmount: p.oldPrice || 0,
+              price: formatPrice(p.price),
+              oldPrice: p.oldPrice ? formatPrice(p.oldPrice) : "",
+              stock: p.stock,
+              image: p.image,
+              badge: p.badge || "",
+              description: p.description || "",
+              detail: p.detail || "",
+            }));
+            setProductRows(mapped);
+          }
+        }
+      } catch (err) {
+        console.error("Error loading products:", err);
+      }
+    }
+    loadProducts();
+    return () => { active = false; };
+  }, [API_BASE_URL]);
+
+  async function saveProduct(values) {
     if (editingProduct && !editingProduct.isNew) {
+      const res = await fetch(`${API_BASE_URL}/api/products/${editingProduct.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          category: values.category,
+          price: values.amount,
+          oldPrice: values.oldAmount,
+          stock: values.stock,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message || "Cập nhật sản phẩm thất bại.");
+      }
+      const updated = json?.data;
       setProductRows((rows) => rows.map((row) => row.id === editingProduct.id
-        ? { ...row, ...values, price: formatPrice(values.amount), oldPrice: values.oldAmount ? formatPrice(values.oldAmount) : "" }
+        ? {
+            ...row,
+            name: updated?.name || values.name,
+            category: updated?.category || values.category,
+            amount: updated?.price ?? values.amount,
+            oldAmount: updated?.oldPrice ?? values.oldAmount,
+            price: formatPrice(updated?.price ?? values.amount),
+            oldPrice: (updated?.oldPrice ?? values.oldAmount) ? formatPrice(updated?.oldPrice ?? values.oldAmount) : "",
+            stock: updated?.stock ?? values.stock,
+          }
         : row));
     } else {
-      const id = Math.max(0, ...productRows.map((row) => row.id)) + 1;
+      const res = await fetch(`${API_BASE_URL}/api/products`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: values.name,
+          category: values.category,
+          price: values.amount,
+          oldPrice: values.oldAmount,
+          stock: values.stock,
+          image: "photo-1596462502278-27bfdc403348",
+          badge: "Mới về",
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message || "Thêm sản phẩm thất bại.");
+      }
+      const created = json?.data;
+      const newId = created?.id || (Math.max(0, ...productRows.map((row) => row.id)) + 1);
       setProductRows((rows) => [{
-        id,
-        sku: `MM-${String(id).padStart(3, "0")}`,
-        ...values,
-        price: formatPrice(values.amount),
-        oldPrice: values.oldAmount ? formatPrice(values.oldAmount) : "",
-        rating: "0",
-        image: products[0].image,
-        badge: "Mới về",
-        description: "",
-        detail: "",
+        id: newId,
+        sku: `MM-${String(newId).padStart(3, "0")}`,
+        name: created?.name || values.name,
+        category: created?.category || values.category,
+        amount: created?.price ?? values.amount,
+        oldAmount: created?.oldPrice ?? values.oldAmount,
+        price: formatPrice(created?.price ?? values.amount),
+        oldPrice: (created?.oldPrice ?? values.oldAmount) ? formatPrice(created?.oldPrice ?? values.oldAmount) : "",
+        stock: created?.stock ?? values.stock,
+        rating: "5",
+        image: created?.image || "photo-1596462502278-27bfdc403348",
+        badge: created?.badge || "Mới về",
+        description: created?.description || "",
+        detail: created?.detail || "",
       }, ...rows]);
     }
+    setEditingProduct(null);
+  }
+
+  async function deleteProduct(productId) {
+    const res = await fetch(`${API_BASE_URL}/api/products/${productId}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      const json = await res.json().catch(() => null);
+      throw new Error(json?.message || "Xóa sản phẩm thất bại.");
+    }
+    setProductRows((rows) => rows.filter((row) => row.id !== productId));
     setEditingProduct(null);
   }
 
@@ -591,10 +743,28 @@ function AdminDashboard({ adminUser, onLogout }) {
     setSelectedOrder((order) => order ? { ...order, status } : order);
   }
 
-  function updateStock(productId, delta) {
+  async function updateStock(productId, delta) {
     setProductRows((rows) => rows.map((row) => row.id === productId
       ? { ...row, stock: Math.max(0, row.stock + delta) }
       : row));
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products/${productId}/stock`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delta }),
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.data?.stock !== undefined) {
+          setProductRows((rows) => rows.map((row) => row.id === productId
+            ? { ...row, stock: json.data.stock }
+            : row));
+        }
+      }
+    } catch (err) {
+      console.error("Failed to update stock:", err);
+    }
   }
 
   function renderProducts(inventoryOnly = false) {
@@ -629,7 +799,7 @@ function AdminDashboard({ adminUser, onLogout }) {
             </tbody>
           </table>
         </div>
-        <div className="admin-table-footer">Hiển thị {matchingProducts.length} trên {productRows.length} sản phẩm <span>Demo · dữ liệu không lưu sau khi tải lại</span></div>
+        <div className="admin-table-footer">Hiển thị {matchingProducts.length} trên {productRows.length} sản phẩm <span>Dữ liệu thời gian thực từ CSDL</span></div>
       </>
     );
   }
@@ -838,7 +1008,7 @@ function AdminDashboard({ adminUser, onLogout }) {
         </div>
       </main>
 
-      {editingProduct && <ProductModal product={editingProduct.isNew ? null : editingProduct} onClose={() => setEditingProduct(null)} onSave={saveProduct} />}
+      {editingProduct && <ProductModal product={editingProduct.isNew ? null : editingProduct} onClose={() => setEditingProduct(null)} onSave={saveProduct} onDelete={deleteProduct} />}
       {selectedOrder && <OrderModal order={selectedOrder} onClose={() => setSelectedOrder(null)} onStatusChange={updateOrderStatus} />}
       {showChangePasswordModal && <ChangePasswordModal adminUser={adminUser} onClose={() => setShowChangePasswordModal(false)} />}
     </div>
