@@ -1,7 +1,17 @@
 import { Icon, Photo } from "../components/StoreUi";
-import { formatPrice, products } from "../data/store";
+import { formatPrice, products as defaultProducts } from "../data/store";
 
-export default function CartPage({ cartItems, cartCount, cartSubtotal, onHome, onProducts, onUpdateQuantity, onRemoveItem, onCheckout }) {
+export default function CartPage({
+  cartItems,
+  cartCount,
+  cartSubtotal,
+  onHome,
+  onProducts,
+  onUpdateQuantity,
+  onRemoveItem,
+  onCheckout,
+  products = defaultProducts,
+}) {
   return (
     <section className="catalog-page cart-page">
       <div className="page-breadcrumb"><button onClick={onHome}>Trang chủ</button><span>/</span><strong>Giỏ hàng</strong></div>

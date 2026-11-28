@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { categories, products, formatPrice, priceValue } from "../data/store";
 import { navigateTo } from "../utils/navigation";
 import { getStoredAdminAuth, clearStoredAdminAuth } from "../utils/auth";
@@ -199,23 +199,73 @@ function ProductModal({ product, onClose, onSave, onDelete }) {
 }
 
 function OrderModal({ order, onClose, onStatusChange }) {
+  const [updating, setUpdating] = useState(false);
+
+  async function handleStatusSelect(event) {
+    const newStatus = event.target.value;
+    setUpdating(true);
+    try {
+      await onStatusChange(order.id, newStatus);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
-    <div className="admin-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <section className="admin-modal admin-order-modal" role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
+    <div className="admin-modal-backdrop" onMouseDown={(event) => event.target === event.currentTarget && !updating && onClose()}>
+      <section className="admin-modal admin-order-modal" style={{ width: "min(100%, 540px)" }} role="dialog" aria-modal="true" aria-labelledby="order-modal-title">
         <div className="admin-modal-heading">
-          <div><span className="admin-eyebrow">CHI TIẾT ĐƠN HÀNG</span><h2 id="order-modal-title">{order.id}</h2></div>
-          <button className="admin-icon-button" aria-label="Đóng" onClick={onClose}><Icon name="close" /></button>
+          <div>
+            <span className="admin-eyebrow">CHI TIẾT ĐƠN HÀNG</span>
+            <h2 id="order-modal-title">{order.id}</h2>
+          </div>
+          <button className="admin-icon-button" aria-label="Đóng" onClick={onClose} disabled={updating}><Icon name="close" /></button>
         </div>
+
         <div className="admin-order-detail">
           <div><span>Khách hàng</span><strong>{order.customer}</strong></div>
           <div><span>Số điện thoại</span><strong>{order.phone}</strong></div>
+          {order.email && <div><span>Email</span><strong>{order.email}</strong></div>}
+          <div><span>Địa chỉ giao hàng</span><strong style={{ maxWidth: "60%", textAlign: "right" }}>{order.address || "Chưa cập nhật"}</strong></div>
+          {order.note && <div><span>Ghi chú đơn</span><strong style={{ maxWidth: "60%", textAlign: "right", fontStyle: "italic", color: "#546057" }}>{order.note}</strong></div>}
           <div><span>Ngày đặt</span><strong>{order.date}</strong></div>
-          <div><span>Số sản phẩm</span><strong>{order.items}</strong></div>
+          <div><span>Số lượng sản phẩm</span><strong>{order.items} sản phẩm</strong></div>
           <div><span>Tổng thanh toán</span><strong className="admin-money">{formatPrice(order.amount)}</strong></div>
-          <label>Trạng thái<select value={order.status} onChange={(event) => onStatusChange(order.id, event.target.value)}><option>Chờ xác nhận</option><option>Đang giao</option><option>Hoàn thành</option><option>Đã hủy</option></select></label>
+          <label>
+            <span>Trạng thái đơn</span>
+            <select value={order.status} onChange={handleStatusSelect} disabled={updating}>
+              <option>Chờ xác nhận</option>
+              <option>Đang giao</option>
+              <option>Hoàn thành</option>
+              <option>Đã hủy</option>
+            </select>
+          </label>
         </div>
-        <p className="admin-demo-note">Thay đổi trạng thái chỉ có hiệu lực trong phiên demo.</p>
-        <div className="admin-modal-actions"><button className="admin-primary-button" onClick={onClose}>Đóng</button></div>
+
+        {Array.isArray(order.orderItems) && order.orderItems.length > 0 && (
+          <div style={{ marginTop: 14, borderTop: "1px solid #eff2f0", paddingTop: 10 }}>
+            <span style={{ fontSize: 11, fontWeight: 700, color: "#344139", display: "block", marginBottom: 8 }}>
+              DANH SÁCH MẶT HÀNG ({order.orderItems.length})
+            </span>
+            <div style={{ maxHeight: 160, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+              {order.orderItems.map((item, idx) => (
+                <div key={item.id || idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 11, padding: "5px 0", borderBottom: "1px dashed #f0f3f1" }}>
+                  <div>
+                    <strong style={{ color: "#2d3b33" }}>{item.productName}</strong>
+                    {item.size && <span style={{ marginLeft: 6, padding: "1px 5px", background: "#f0f4f1", borderRadius: 3, fontSize: 10, fontWeight: 600 }}>{item.size}</span>}
+                    <span style={{ color: "#77837b", marginLeft: 8 }}>x {item.quantity}</span>
+                  </div>
+                  <span style={{ color: "var(--primary, #0f766e)", fontWeight: 700 }}>{formatPrice(item.unitPrice * item.quantity)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <p className="admin-demo-note" style={{ color: updating ? "#c26d1a" : "#0f766e" }}>
+          {updating ? "Đang lưu trạng thái vào CSDL..." : "✓ Trạng thái được cập nhật trực tiếp vào cơ sở dữ liệu."}
+        </p>
+        <div className="admin-modal-actions"><button className="admin-primary-button" onClick={onClose} disabled={updating}>Đóng</button></div>
       </section>
     </div>
   );
@@ -621,40 +671,76 @@ function AdminDashboard({ adminUser, onLogout }) {
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
 
-  useEffect(() => {
-    let active = true;
-    async function loadProducts() {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/products?pageSize=200`);
-        if (res.ok) {
-          const json = await res.json();
-          const items = json?.data?.items || json?.items;
-          if (Array.isArray(items) && items.length > 0 && active) {
-            const mapped = items.map((p) => ({
-              id: p.id,
-              name: p.name,
-              sku: `MM-${String(p.id).padStart(3, "0")}`,
-              category: p.category,
-              amount: p.price,
-              oldAmount: p.oldPrice || 0,
-              price: formatPrice(p.price),
-              oldPrice: p.oldPrice ? formatPrice(p.oldPrice) : "",
-              stock: p.stock,
-              image: p.image,
-              badge: p.badge || "",
-              description: p.description || "",
-              detail: p.detail || "",
-            }));
-            setProductRows(mapped);
-          }
+  const loadProducts = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/products?pageSize=200`);
+      if (res.ok) {
+        const json = await res.json();
+        const items = json?.data?.items || json?.items;
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped = items.map((p) => ({
+            id: p.id,
+            name: p.name,
+            sku: `MM-${String(p.id).padStart(3, "0")}`,
+            category: p.category,
+            amount: p.price,
+            oldAmount: p.oldPrice || 0,
+            price: formatPrice(p.price),
+            oldPrice: p.oldPrice ? formatPrice(p.oldPrice) : "",
+            stock: p.stock,
+            image: p.image,
+            badge: p.badge || "",
+            description: p.description || "",
+            detail: p.detail || "",
+          }));
+          setProductRows(mapped);
         }
-      } catch (err) {
-        console.error("Error loading products:", err);
       }
+    } catch (err) {
+      console.error("Error loading products:", err);
     }
-    loadProducts();
-    return () => { active = false; };
   }, [API_BASE_URL]);
+
+  const loadOrders = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/orders?pageSize=200`);
+      if (res.ok) {
+        const json = await res.json();
+        const items = json?.data?.items || json?.items;
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped = items.map((o) => ({
+            id: o.orderNumber,
+            dbId: o.id,
+            customer: o.customerName,
+            phone: o.phone,
+            email: o.email || "",
+            address: o.address,
+            note: o.note || "",
+            date: new Intl.DateTimeFormat("vi-VN", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+            }).format(new Date(o.createdAtUtc)),
+            amount: o.subtotal,
+            status: o.status,
+            statusRaw: o.statusRaw,
+            items: o.items ? o.items.reduce((sum, item) => sum + item.quantity, 0) : 0,
+            orderItems: o.items || [],
+          }));
+          setOrderRows(mapped);
+        }
+      }
+    } catch (err) {
+      console.error("Lỗi khi tải danh sách đơn hàng:", err);
+    }
+  }, [API_BASE_URL]);
+
+  useEffect(() => {
+    loadProducts();
+    loadOrders();
+  }, [loadProducts, loadOrders]);
 
   async function saveProduct(values) {
     if (editingProduct && !editingProduct.isNew) {
@@ -738,9 +824,26 @@ function AdminDashboard({ adminUser, onLogout }) {
     setEditingProduct(null);
   }
 
-  function updateOrderStatus(orderId, status) {
+  async function updateOrderStatus(orderId, status) {
     setOrderRows((rows) => rows.map((row) => row.id === orderId ? { ...row, status } : row));
     setSelectedOrder((order) => order ? { ...order, status } : order);
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/orders/${orderId}/status`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+
+      if (!res.ok) {
+        const json = await res.json().catch(() => null);
+        throw new Error(json?.message || "Không thể cập nhật trạng thái đơn hàng.");
+      }
+    } catch (err) {
+      console.error("Lỗi cập nhật trạng thái đơn hàng:", err);
+      alert("Lỗi khi lưu trạng thái: " + err.message);
+      loadOrders();
+    }
   }
 
   async function updateStock(productId, delta) {
@@ -934,10 +1037,10 @@ function AdminDashboard({ adminUser, onLogout }) {
           {section === "overview" && (
             <>
               <div className="admin-stat-grid">
-                <article className="admin-stat-card"><div className="admin-stat-top"><span>Doanh thu</span><i className="mint"><Icon name="trend" size={17} /></i></div><strong>{formatPrice(totalRevenue)}</strong><small className="admin-stat-trend">↗ 12,8% <span>so với tháng trước</span></small><div className="admin-sparkline teal"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
-                <article className="admin-stat-card"><div className="admin-stat-top"><span>Đơn hàng</span><i className="blue"><Icon name="receipt" size={17} /></i></div><strong>{String(orderRows.length + 18).padStart(2, "0")}</strong><small className="admin-stat-trend">↗ 8,2% <span>so với tháng trước</span></small><div className="admin-sparkline blue-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
-                <article className="admin-stat-card"><div className="admin-stat-top"><span>Sản phẩm</span><i className="peach"><Icon name="box" size={17} /></i></div><strong>{productRows.length}</strong><small className="admin-stat-neutral">Trong 2 danh mục</small><div className="admin-sparkline orange-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
-                <article className="admin-stat-card"><div className="admin-stat-top"><span>Khách hàng</span><i className="lavender"><Icon name="users" size={17} /></i></div><strong>{customers + 124}</strong><small className="admin-stat-trend">↗ 4,6% <span>so với tháng trước</span></small><div className="admin-sparkline purple-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
+                <article className="admin-stat-card"><div className="admin-stat-top"><span>Doanh thu</span><i className="mint"><Icon name="trend" size={17} /></i></div><strong>{formatPrice(totalRevenue)}</strong><small className="admin-stat-trend">↗ Doanh thu tích lũy</small><div className="admin-sparkline teal"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
+                <article className="admin-stat-card"><div className="admin-stat-top"><span>Đơn hàng</span><i className="blue"><Icon name="receipt" size={17} /></i></div><strong>{String(orderRows.length).padStart(2, "0")}</strong><small className="admin-stat-trend">Đơn hàng trong CSDL</small><div className="admin-sparkline blue-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
+                <article className="admin-stat-card"><div className="admin-stat-top"><span>Sản phẩm</span><i className="peach"><Icon name="box" size={17} /></i></div><strong>{productRows.length}</strong><small className="admin-stat-neutral">Sản phẩm đang bán</small><div className="admin-sparkline orange-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
+                <article className="admin-stat-card"><div className="admin-stat-top"><span>Khách hàng</span><i className="lavender"><Icon name="users" size={17} /></i></div><strong>{customers}</strong><small className="admin-stat-trend">Khách hàng đã đặt</small><div className="admin-sparkline purple-line"><i /><i /><i /><i /><i /><i /><i /><i /></div></article>
               </div>
 
               <div className="admin-overview-grid">
@@ -966,10 +1069,10 @@ function AdminDashboard({ adminUser, onLogout }) {
             <section className="admin-panel admin-list-panel">
               <div className="admin-panel-toolbar">
                 <div className="admin-filter-pills">{["Tất cả", "Chờ xác nhận", "Đang giao", "Hoàn thành", "Đã hủy"].map((filter) => <button key={filter} className={orderFilter === filter ? "active" : ""} onClick={() => setOrderFilter(filter)}>{filter}</button>)}</div>
-                <button className="admin-secondary-button"><Icon name="arrow" size={15} />Xuất danh sách</button>
+                <button className="admin-secondary-button" onClick={loadOrders}><Icon name="refresh" size={15} />Làm mới đơn</button>
               </div>
               <OrdersTable orders={matchingOrders} onSelect={setSelectedOrder} />
-              <div className="admin-table-footer">Hiển thị {matchingOrders.length} trên {orderRows.length} đơn hàng <span>Demo · dữ liệu minh họa</span></div>
+              <div className="admin-table-footer">Hiển thị {matchingOrders.length} trên {orderRows.length} đơn hàng <span>Dữ liệu thời gian thực từ CSDL</span></div>
             </section>
           )}
 
@@ -978,10 +1081,38 @@ function AdminDashboard({ adminUser, onLogout }) {
 
           {section === "customers" && (
             <section className="admin-panel admin-list-panel">
-              <div className="admin-panel-heading"><div><h2>Khách hàng gần đây</h2><p>Khách hàng được tổng hợp từ đơn hàng mẫu.</p></div></div>
-              <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th>Số đơn</th><th>Tổng chi tiêu</th><th>Khách hàng từ</th></tr></thead><tbody>
-                {Array.from(new Map(orderRows.map((order) => [order.phone, order])).values()).filter((order) => `${order.customer} ${order.phone}`.toLowerCase().includes(query.toLowerCase())).map((order) => <tr key={order.phone}><td><div className="admin-customer-cell"><span className="admin-avatar">{order.customer.split(" ").slice(-1)[0].charAt(0)}</span><div><strong>{order.customer}</strong><small>{order.customer.toLowerCase().replaceAll(" ", ".")}@email.com</small></div></div></td><td>{order.phone}</td><td>{1 + order.items % 3} đơn hàng</td><td className="admin-money">{formatPrice(order.amount * 2)}</td><td>{order.date}</td></tr>)}
+              <div className="admin-panel-heading"><div><h2>Danh sách khách hàng</h2><p>Khách hàng được tổng hợp từ dữ liệu đơn hàng trong CSDL.</p></div></div>
+              <div className="admin-table-scroll"><table className="admin-table"><thead><tr><th>Khách hàng</th><th>Số điện thoại</th><th>Số đơn</th><th>Tổng chi tiêu</th><th>Địa chỉ gần nhất</th></tr></thead><tbody>
+                {Array.from(orderRows.reduce((acc, order) => {
+                  const key = order.phone;
+                  if (!acc.has(key)) {
+                    acc.set(key, {
+                      customer: order.customer,
+                      phone: order.phone,
+                      email: order.email || `${order.customer.toLowerCase().replace(/\s+/g, ".")}@gmail.com`,
+                      count: 0,
+                      total: 0,
+                      address: order.address,
+                      date: order.date,
+                    });
+                  }
+                  const entry = acc.get(key);
+                  entry.count += 1;
+                  if (order.status !== "Đã hủy") {
+                    entry.total += order.amount;
+                  }
+                  return acc;
+                }, new Map()).values()).filter((item) => `${item.customer} ${item.phone} ${item.address}`.toLowerCase().includes(query.toLowerCase())).map((item) => (
+                  <tr key={item.phone}>
+                    <td><div className="admin-customer-cell"><span className="admin-avatar">{item.customer.split(" ").slice(-1)[0].charAt(0)}</span><div><strong>{item.customer}</strong><small>{item.email}</small></div></div></td>
+                    <td>{item.phone}</td>
+                    <td>{item.count} đơn hàng</td>
+                    <td className="admin-money">{formatPrice(item.total)}</td>
+                    <td>{item.address}</td>
+                  </tr>
+                ))}
               </tbody></table></div>
+              <div className="admin-table-footer">Tổng số {customers} khách hàng <span>Dữ liệu thời gian thực từ CSDL</span></div>
             </section>
           )}
 

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import StoreFooter from "./components/StoreFooter";
 import StoreHeader from "./components/StoreHeader";
+import CheckoutModal from "./components/CheckoutModal";
 import ContactPage from "./pages/ContactPage";
 import CartPage from "./pages/CartPage";
 import CategoriesPage from "./pages/CategoriesPage";
@@ -25,68 +26,68 @@ function App() {
   const [selectedSize, setSelectedSize] = useState("M");
   const [productsList, setProductsList] = useState(products);
   const [categoriesList, setCategoriesList] = useState(categories);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [checkoutItems, setCheckoutItems] = useState([]);
+  const [checkoutSource, setCheckoutSource] = useState("cart");
 
   const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "https://web-kinh-doanh-api.onrender.com";
 
-  useEffect(() => {
-    let active = true;
-    async function loadStorefrontData() {
-      try {
-        const [prodRes, catRes] = await Promise.allSettled([
-          fetch(`${API_BASE_URL}/api/products?pageSize=200`),
-          fetch(`${API_BASE_URL}/api/categories`),
-        ]);
+  const loadStorefrontData = useCallback(async () => {
+    try {
+      const [prodRes, catRes] = await Promise.allSettled([
+        fetch(`${API_BASE_URL}/api/products?pageSize=200`),
+        fetch(`${API_BASE_URL}/api/categories`),
+      ]);
 
-        if (prodRes.status === "fulfilled" && prodRes.value.ok) {
-          const json = await prodRes.value.json();
-          const items = json?.data?.items || json?.items;
-          if (Array.isArray(items) && items.length > 0 && active) {
-            const mapped = items.map((p) => ({
-              id: p.id,
-              name: p.name,
-              category: p.category,
-              price: formatPrice(p.price),
-              oldPrice: p.oldPrice ? formatPrice(p.oldPrice) : "",
-              rawPrice: p.price,
-              badge: p.badge || "",
-              rating: p.rating || "4.9",
-              image: p.image,
-              stock: p.stock,
-              isFeatured: p.isFeatured || false,
-              description: p.description || "",
-              detail: p.detail || "",
-            }));
-            setProductsList(mapped);
-          }
+      if (prodRes.status === "fulfilled" && prodRes.value.ok) {
+        const json = await prodRes.value.json();
+        const items = json?.data?.items || json?.items;
+        if (Array.isArray(items) && items.length > 0) {
+          const mapped = items.map((p) => ({
+            id: p.id,
+            name: p.name,
+            category: p.category,
+            price: formatPrice(p.price),
+            oldPrice: p.oldPrice ? formatPrice(p.oldPrice) : "",
+            rawPrice: p.price,
+            badge: p.badge || "",
+            rating: p.rating || "4.9",
+            image: p.image,
+            stock: p.stock,
+            isFeatured: p.isFeatured || false,
+            description: p.description || "",
+            detail: p.detail || "",
+          }));
+          setProductsList(mapped);
         }
-
-        if (catRes.status === "fulfilled" && catRes.value.ok) {
-          const catJson = await catRes.value.json();
-          const catData = catJson?.data || catJson;
-          if (Array.isArray(catData) && catData.length > 0 && active) {
-            setCategoriesList((prevCats) => {
-              return catData.map((c) => {
-                const existing = prevCats.find((x) => x.name === c.name || x.slug === c.slug);
-                return {
-                  id: c.id,
-                  name: c.name,
-                  slug: c.slug,
-                  image: c.image || existing?.image || "photo-1522337360788-8b13dee7a37e",
-                  count: c.productCount ? `${c.productCount} sản phẩm` : existing?.count || "Sản phẩm",
-                };
-              });
-            });
-          }
-        }
-      } catch (err) {
-        console.error("Không thể tải dữ liệu cửa hàng từ API:", err);
       }
+
+      if (catRes.status === "fulfilled" && catRes.value.ok) {
+        const catJson = await catRes.value.json();
+        const catData = catJson?.data || catJson;
+        if (Array.isArray(catData) && catData.length > 0) {
+          setCategoriesList((prevCats) => {
+            return catData.map((c) => {
+              const existing = prevCats.find((x) => x.name === c.name || x.slug === c.slug);
+              return {
+                id: c.id,
+                name: c.name,
+                slug: c.slug,
+                image: c.image || existing?.image || "photo-1522337360788-8b13dee7a37e",
+                count: c.productCount ? `${c.productCount} sản phẩm` : existing?.count || "Sản phẩm",
+              };
+            });
+          });
+        }
+      }
+    } catch (err) {
+      console.error("Không thể tải dữ liệu cửa hàng từ API:", err);
     }
-    loadStorefrontData();
-    return () => {
-      active = false;
-    };
   }, [API_BASE_URL]);
+
+  useEffect(() => {
+    loadStorefrontData();
+  }, [loadStorefrontData]);
 
   const filteredProducts = useMemo(
     () => productsList.filter((product) => {
@@ -182,6 +183,55 @@ function App() {
     scrollToTop();
   }
 
+  function openCheckoutForCart() {
+    if (cartItems.length === 0) {
+      showNotice("Giỏ hàng của bạn đang trống.");
+      return;
+    }
+
+    const detailedItems = cartItems
+      .map((item) => {
+        const prod = productsList.find((p) => p.name === item.name);
+        if (!prod) return null;
+        return {
+          product: prod,
+          quantity: item.quantity,
+          size: item.size || null,
+        };
+      })
+      .filter(Boolean);
+
+    if (detailedItems.length === 0) {
+      showNotice("Không tìm thấy thông tin sản phẩm trong giỏ hàng.");
+      return;
+    }
+
+    setCheckoutItems(detailedItems);
+    setCheckoutSource("cart");
+    setCheckoutOpen(true);
+  }
+
+  function openCheckoutDirect(product, amount = 1, size = "") {
+    if (!product) return;
+    setCheckoutItems([
+      {
+        product,
+        quantity: amount,
+        size: product.category === "Quần áo nữ" ? size : null,
+      },
+    ]);
+    setCheckoutSource("direct");
+    setCheckoutOpen(true);
+  }
+
+  function handleOrderSuccess(orderData) {
+    if (checkoutSource === "cart") {
+      setCartItems([]);
+    }
+    loadStorefrontData();
+    showNotice(`Đơn hàng #${orderData?.orderNumber || ""} đã đặt thành công!`);
+  }
+
   return (
     <div className="storefront">
       <StoreHeader
@@ -242,17 +292,18 @@ function App() {
           onSelectSize={setSelectedSize}
           onChangeQuantity={setQuantity}
           onAddToCart={() => selectedProduct && addProductToCart(selectedProduct, quantity)}
-          onBuyNow={() => selectedProduct && addProductToCart(selectedProduct, quantity, true)}
+          onBuyNow={() => selectedProduct && openCheckoutDirect(selectedProduct, quantity, selectedSize)}
         />}
         {currentPage === "cart" && <CartPage
           cartItems={cartItems}
           cartCount={cartCount}
           cartSubtotal={cartSubtotal}
+          products={productsList}
           onHome={() => showPage("home")}
           onProducts={showAllProducts}
           onUpdateQuantity={updateCartQuantity}
           onRemoveItem={removeCartItem}
-          onCheckout={() => showNotice("Đây là bản mockup; chức năng đặt hàng và thanh toán sẽ được kết nối sau.")}
+          onCheckout={openCheckoutForCart}
         />}
         {currentPage === "offers" && <OffersPage />}
         {currentPage === "contact" && <ContactPage />}
@@ -260,6 +311,14 @@ function App() {
 
       <StoreFooter onHome={() => showPage("home")} />
       {notice && <div role="status" className="store-toast">{notice}</div>}
+
+      <CheckoutModal
+        isOpen={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        items={checkoutItems}
+        onSuccess={handleOrderSuccess}
+        apiBaseUrl={API_BASE_URL}
+      />
     </div>
   );
 }
