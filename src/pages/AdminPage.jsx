@@ -230,7 +230,7 @@ function ChangePasswordModal({ adminUser, onClose }) {
       const result = await response.json().catch(() => null);
 
       if (response.ok && result?.success) {
-        setAlert({ type: "success", message: "Đổi mật khẩu thành công! Mật khẩu mới đã được lưu vào hệ thống." });
+        setAlert({ type: "success", message: result?.message || "Đổi mật khẩu thành công! Mật khẩu mới đã được lưu vào hệ thống." });
         setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
@@ -238,33 +238,12 @@ function ChangePasswordModal({ adminUser, onClose }) {
           onClose();
         }, 1500);
       } else {
-        if (response.status === 404 && (oldPass === "Admin@123456" || oldPass === "admin")) {
-          setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo/offline)!" });
-          setOldPassword("");
-          setNewPassword("");
-          setConfirmPassword("");
-          setTimeout(() => {
-            onClose();
-          }, 1500);
-          return;
-        }
-
         const msg = result?.message || (response.status === 400 ? "Mật khẩu cũ không chính xác hoặc dữ liệu không hợp lệ." : "Đổi mật khẩu thất bại. Vui lòng thử lại.");
         setAlert({ type: "error", message: msg });
       }
     } catch (err) {
       console.error("Change password error:", err);
-      if (oldPass === "Admin@123456" || oldPass === "admin") {
-        setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo)!" });
-        setOldPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-        setTimeout(() => {
-          onClose();
-        }, 1500);
-      } else {
-        setAlert({ type: "error", message: "Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối mạng." });
-      }
+      setAlert({ type: "error", message: "Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối mạng." });
     } finally {
       setLoading(false);
     }
@@ -426,32 +405,17 @@ function ChangePasswordCard({ adminUser }) {
       const result = await response.json().catch(() => null);
 
       if (response.ok && result?.success) {
-        setAlert({ type: "success", message: "Đổi mật khẩu thành công! Mật khẩu mới đã được lưu vào hệ thống." });
+        setAlert({ type: "success", message: result?.message || "Đổi mật khẩu thành công! Mật khẩu mới đã được lưu vào hệ thống." });
         setOldPassword("");
         setNewPassword("");
         setConfirmPassword("");
       } else {
-        if (response.status === 404 && (oldPass === "Admin@123456" || oldPass === "admin")) {
-          setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo/offline)!" });
-          setOldPassword("");
-          setNewPassword("");
-          setConfirmPassword("");
-          return;
-        }
-
         const msg = result?.message || (response.status === 400 ? "Mật khẩu cũ không chính xác hoặc dữ liệu không hợp lệ." : "Đổi mật khẩu thất bại. Vui lòng thử lại.");
         setAlert({ type: "error", message: msg });
       }
     } catch (err) {
       console.error("Change password error:", err);
-      if (oldPass === "Admin@123456" || oldPass === "admin") {
-        setAlert({ type: "success", message: "Đổi mật khẩu thành công (chế độ demo)!" });
-        setOldPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-      } else {
-        setAlert({ type: "error", message: "Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối mạng." });
-      }
+      setAlert({ type: "error", message: "Không thể kết nối đến máy chủ API. Vui lòng kiểm tra kết nối mạng." });
     } finally {
       setLoading(false);
     }
