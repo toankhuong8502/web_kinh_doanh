@@ -1,7 +1,16 @@
 import { CategoryGrid, Icon, Photo, ProductGrid } from "../components/StoreUi";
-import { products } from "../data/store";
+import { categories as defaultCategories, products as defaultProducts } from "../data/store";
 
-export default function HomePage({ onSelectCategory, onOpenProduct, onAddToCart, onFavorite, onShowCategories, onShowProducts }) {
+export default function HomePage({
+  products = defaultProducts,
+  categories = defaultCategories,
+  onSelectCategory,
+  onOpenProduct,
+  onAddToCart,
+  onFavorite,
+  onShowCategories,
+  onShowProducts,
+}) {
   return (
     <>
       <section className="hero">
@@ -29,7 +38,7 @@ export default function HomePage({ onSelectCategory, onOpenProduct, onAddToCart,
 
       <section id="danh-muc" className="section-block categories-section">
         <div className="section-heading"><div><h2>Danh mục nổi bật</h2><span className="heading-underline" /></div><button className="section-link" onClick={onShowCategories}>Xem tất cả <Icon name="arrow" size={13} /></button></div>
-        <CategoryGrid onSelect={onSelectCategory} />
+        <CategoryGrid onSelect={onSelectCategory} items={categories} />
       </section>
 
       <section id="san-pham" className="section-block products-section">

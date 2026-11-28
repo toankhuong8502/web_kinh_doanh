@@ -1,10 +1,13 @@
 import { categories } from "../data/store";
 
 export function Photo({ id, alt, className = "" }) {
+  if (!id) return null;
+  const isFullUrl = id.startsWith("http://") || id.startsWith("https://") || id.startsWith("/");
+  const src = isFullUrl ? id : `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`;
   return (
     <img
       className={className}
-      src={`https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=85`}
+      src={src}
       alt={alt}
       loading="lazy"
     />
@@ -30,10 +33,10 @@ export function Icon({ name, size = 19 }) {
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
 
-export function CategoryGrid({ onSelect }) {
+export function CategoryGrid({ onSelect, items = categories }) {
   return (
     <div className="category-grid">
-      {categories.map((item) => (
+      {items.map((item) => (
         <button className="category-card" key={item.name} onClick={() => onSelect(item.name)}>
           <Photo id={item.image} alt={item.name} />
           <span><strong>{item.name}</strong><small>{item.count}</small></span>
@@ -48,7 +51,7 @@ export function ProductGrid({ items, onAddToCart, onFavorite, onOpenProduct }) {
   return (
     <div className="product-grid">
       {items.map((product) => (
-        <article className="shop-product" key={product.name}>
+        <article className="shop-product" key={product.id || product.name}>
           <div className="product-photo-wrap">
             <button className="product-open-image" aria-label={`Xem chi tiết ${product.name}`} onClick={() => onOpenProduct(product)}><Photo id={product.image} alt={product.name} /></button>
             <span className={`product-badge ${product.badge === "Giảm giá" ? "sale" : product.badge === "Mới về" ? "new" : ""}`}>{product.badge}</span>

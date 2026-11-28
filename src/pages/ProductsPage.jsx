@@ -1,10 +1,12 @@
 import { ProductGrid } from "../components/StoreUi";
-import { categories, products } from "../data/store";
+import { categories as defaultCategories, products as defaultProducts } from "../data/store";
 
 export default function ProductsPage({
   category,
   query,
   filteredProducts,
+  products = defaultProducts,
+  categories = defaultCategories,
   onHome,
   onSelectCategory,
   onOpenProduct,
