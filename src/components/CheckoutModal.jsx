@@ -101,6 +101,13 @@ export default function CheckoutModal({
         itemsCount: items.reduce((s, i) => s + i.quantity, 0),
       });
 
+      if (typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem("mmtt:order_ping", String(Date.now()));
+          window.dispatchEvent(new CustomEvent("mmtt:new_order", { detail: orderData }));
+        } catch {}
+      }
+
       if (onSuccess) {
         onSuccess(orderData);
       }

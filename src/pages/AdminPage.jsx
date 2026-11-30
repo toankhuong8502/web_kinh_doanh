@@ -740,7 +740,40 @@ function AdminDashboard({ adminUser, onLogout }) {
   useEffect(() => {
     loadProducts();
     loadOrders();
+
+    function handleStorage(e) {
+      if (e.key === "mmtt:order_ping") {
+        loadOrders();
+      }
+    }
+    function handleNewOrder() {
+      loadOrders();
+    }
+    function handleFocus() {
+      loadOrders();
+    }
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("mmtt:new_order", handleNewOrder);
+    window.addEventListener("focus", handleFocus);
+
+    const interval = setInterval(() => {
+      loadOrders();
+    }, 15000);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("mmtt:new_order", handleNewOrder);
+      window.removeEventListener("focus", handleFocus);
+      clearInterval(interval);
+    };
   }, [loadProducts, loadOrders]);
+
+  useEffect(() => {
+    if (section === "orders" || section === "overview" || section === "customers") {
+      loadOrders();
+    }
+  }, [section, loadOrders]);
 
   async function saveProduct(values) {
     if (editingProduct && !editingProduct.isNew) {
