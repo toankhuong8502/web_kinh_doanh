@@ -63,6 +63,8 @@ function Icon({ name, size = 18 }) {
     eye: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></>,
     eyeOff: <><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></>,
     check: <polyline points="20 6 9 17 4 12" />,
+    checkAll: <><path d="M18 6 7 17l-5-5" /><path d="m22 10-7.5 7.5L13 16" /></>,
+    alert: <><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></>,
   };
   return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>;
 }
@@ -623,21 +625,51 @@ function AdminDashboard({ adminUser, onLogout }) {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [showChangePasswordModal, setShowChangePasswordModal] = useState(false);
   const [userDropdownOpen, setUserDropdownOpen] = useState(false);
+  const [notifDropdownOpen, setNotifDropdownOpen] = useState(false);
+  const [notifTab, setNotifTab] = useState("all");
+  const [readNotifIds, setReadNotifIds] = useState(() => {
+    try {
+      const saved = window.localStorage.getItem("mmtt:admin_read_notifications");
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [liveToast, setLiveToast] = useState(null);
   const dropdownRef = useRef(null);
+  const notifRef = useRef(null);
+  const knownOrderIdsRef = useRef(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("mmtt:admin_read_notifications", JSON.stringify(readNotifIds));
+    } catch {}
+  }, [readNotifIds]);
 
   useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setUserDropdownOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(event.target)) {
+        setNotifDropdownOpen(false);
+      }
     }
-    if (userDropdownOpen) {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        setUserDropdownOpen(false);
+        setNotifDropdownOpen(false);
+      }
+    }
+    if (userDropdownOpen || notifDropdownOpen) {
       document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
     }
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [userDropdownOpen]);
+  }, [userDropdownOpen, notifDropdownOpen]);
 
   const matchingProducts = useMemo(() => productRows.filter((product) => {
     const searchMatches = `${product.name} ${product.category} ${product.sku}`.toLowerCase().includes(query.toLowerCase());
@@ -729,6 +761,18 @@ function AdminDashboard({ adminUser, onLogout }) {
             items: o.items ? o.items.reduce((sum, item) => sum + item.quantity, 0) : 0,
             orderItems: o.items || [],
           }));
+          if (knownOrderIdsRef.current !== null) {
+            const newestNewOrder = mapped.find((o) => !knownOrderIdsRef.current.has(o.id));
+            if (newestNewOrder) {
+              setLiveToast({
+                id: newestNewOrder.id,
+                title: `Đơn hàng mới #${newestNewOrder.id}`,
+                message: `${newestNewOrder.customer} · ${formatPrice(newestNewOrder.amount)}`,
+                order: newestNewOrder,
+              });
+            }
+          }
+          knownOrderIdsRef.current = new Set(mapped.map((o) => o.id));
           setOrderRows(mapped);
         }
       }
@@ -736,6 +780,77 @@ function AdminDashboard({ adminUser, onLogout }) {
       console.error("Lỗi khi tải danh sách đơn hàng:", err);
     }
   }, [API_BASE_URL]);
+
+  useEffect(() => {
+    if (!liveToast) return;
+    const timer = window.setTimeout(() => setLiveToast(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [liveToast]);
+
+  const notifications = useMemo(() => {
+    const orderAlerts = orderRows
+      .filter((order) => order.status === "Chờ xác nhận")
+      .map((order) => ({
+        id: `order:${order.id}`,
+        category: "order",
+        tone: "order",
+        icon: "receipt",
+        title: `Đơn mới #${order.id}`,
+        message: `${order.customer} đặt ${order.items} sản phẩm · ${formatPrice(order.amount)}`,
+        time: order.date,
+        order,
+      }));
+
+    const stockAlerts = productRows
+      .filter((product) => product.stock < 10)
+      .sort((a, b) => a.stock - b.stock)
+      .map((product) => ({
+        id: `stock:${product.stock === 0 ? "out" : "low"}:${product.id}`,
+        category: "stock",
+        tone: product.stock === 0 ? "danger" : "warning",
+        icon: product.stock === 0 ? "alert" : "layers",
+        title: product.stock === 0 ? `Hết hàng: ${product.name}` : `Sắp hết: ${product.name}`,
+        message: product.stock === 0
+          ? `Mã ${product.sku} đã hết tồn kho (0 sản phẩm)`
+          : `Mã ${product.sku} chỉ còn ${product.stock} sản phẩm trong kho`,
+        time: product.category,
+        product,
+      }));
+
+    return [...orderAlerts, ...stockAlerts];
+  }, [orderRows, productRows]);
+
+  const readSet = useMemo(() => new Set(readNotifIds), [readNotifIds]);
+  const unreadCount = useMemo(
+    () => notifications.filter((item) => !readSet.has(item.id)).length,
+    [notifications, readSet],
+  );
+  const filteredNotifications = useMemo(
+    () => (notifTab === "all" ? notifications : notifications.filter((item) => item.category === notifTab)),
+    [notifications, notifTab],
+  );
+
+  function markNotifRead(id) {
+    setReadNotifIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+  }
+
+  function markAllNotifsRead() {
+    const allIds = notifications.map((item) => item.id);
+    setReadNotifIds((prev) => Array.from(new Set([...prev, ...allIds])));
+  }
+
+  function handleNotifClick(item) {
+    markNotifRead(item.id);
+    setNotifDropdownOpen(false);
+    if (item.category === "order" && item.order) {
+      setSection("orders");
+      setSelectedOrder(item.order);
+    } else if (item.category === "stock" && item.product) {
+      setSection("inventory");
+      setProductFilter(item.product.stock === 0 ? "Hết hàng" : "Sắp hết");
+      setEditingProduct(item.product);
+    }
+  }
 
   useEffect(() => {
     loadProducts();
@@ -984,7 +1099,132 @@ function AdminDashboard({ adminUser, onLogout }) {
           <div className="admin-breadcrumb"><span>MMTT</span><Icon name="chevron" size={14} /><strong>{pageTitle[0]}</strong></div>
           <div className="admin-topbar-actions">
             <label className="admin-search"><Icon name="search" size={17} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm kiếm..." aria-label="Tìm kiếm" /><kbd>⌘ K</kbd></label>
-            <button className="admin-notification" aria-label="Thông báo"><Icon name="bell" size={18} /><i /></button>
+
+            <div className="admin-notification-container" ref={notifRef}>
+              <button
+                type="button"
+                className={`admin-notification ${notifDropdownOpen ? "open" : ""}`}
+                aria-label={`Thông báo${unreadCount > 0 ? ` (${unreadCount} chưa đọc)` : ""}`}
+                aria-expanded={notifDropdownOpen}
+                aria-haspopup="true"
+                onClick={() => {
+                  setUserDropdownOpen(false);
+                  setNotifDropdownOpen((prev) => !prev);
+                }}
+              >
+                <Icon name="bell" size={18} />
+                {unreadCount > 0 && (
+                  <span className="admin-notification-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>
+                )}
+              </button>
+
+              {notifDropdownOpen && (
+                <div className="admin-notification-dropdown" role="region" aria-label="Danh sách thông báo">
+                  <div className="admin-notif-header">
+                    <div className="admin-notif-title">
+                      <strong>Thông báo</strong>
+                      {unreadCount > 0 && <span className="admin-notif-count-pill">{unreadCount} mới</span>}
+                    </div>
+                    <button
+                      type="button"
+                      className="admin-notif-mark-all"
+                      disabled={unreadCount === 0}
+                      onClick={markAllNotifsRead}
+                    >
+                      <Icon name="checkAll" size={13} />
+                      <span>Đánh dấu đã đọc</span>
+                    </button>
+                  </div>
+
+                  <div className="admin-notif-tabs" role="tablist">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notifTab === "all"}
+                      className={notifTab === "all" ? "active" : ""}
+                      onClick={() => setNotifTab("all")}
+                    >
+                      Tất cả <small>{notifications.length}</small>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notifTab === "order"}
+                      className={notifTab === "order" ? "active" : ""}
+                      onClick={() => setNotifTab("order")}
+                    >
+                      Đơn mới <small>{notifications.filter((n) => n.category === "order").length}</small>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={notifTab === "stock"}
+                      className={notifTab === "stock" ? "active" : ""}
+                      onClick={() => setNotifTab("stock")}
+                    >
+                      Kho hàng <small>{notifications.filter((n) => n.category === "stock").length}</small>
+                    </button>
+                  </div>
+
+                  <div className="admin-notif-list">
+                    {filteredNotifications.length === 0 ? (
+                      <div className="admin-notif-empty">
+                        <span className="admin-notif-empty-icon"><Icon name="bell" size={20} /></span>
+                        <strong>Không có thông báo nào</strong>
+                        <small>Mọi đơn hàng và tồn kho đều đã ổn định.</small>
+                      </div>
+                    ) : (
+                      filteredNotifications.map((item) => {
+                        const isUnread = !readSet.has(item.id);
+                        return (
+                          <button
+                            type="button"
+                            key={item.id}
+                            className={`admin-notif-item ${isUnread ? "unread" : ""}`}
+                            onClick={() => handleNotifClick(item)}
+                          >
+                            <span className={`admin-notif-icon ${item.tone}`}>
+                              <Icon name={item.icon} size={15} />
+                            </span>
+                            <div className="admin-notif-body">
+                              <div className="admin-notif-row">
+                                <strong>{item.title}</strong>
+                                {isUnread && <span className="admin-notif-dot" aria-label="Chưa đọc" />}
+                              </div>
+                              <p>{item.message}</p>
+                              <small>{item.time}</small>
+                            </div>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <div className="admin-notif-footer">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifDropdownOpen(false);
+                        setSection("orders");
+                        setOrderFilter("Chờ xác nhận");
+                      }}
+                    >
+                      Xem đơn chờ xác nhận
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setNotifDropdownOpen(false);
+                        setSection("inventory");
+                        setProductFilter("Sắp hết");
+                      }}
+                    >
+                      Kiểm tra kho
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
 
             <span className="admin-topbar-divider" />
 
@@ -992,7 +1232,10 @@ function AdminDashboard({ adminUser, onLogout }) {
               <button
                 type="button"
                 className={`admin-header-profile-btn ${userDropdownOpen ? "open" : ""}`}
-                onClick={() => setUserDropdownOpen((prev) => !prev)}
+                onClick={() => {
+                  setNotifDropdownOpen(false);
+                  setUserDropdownOpen((prev) => !prev);
+                }}
                 aria-expanded={userDropdownOpen}
                 aria-haspopup="true"
                 title={`Tài khoản: ${adminUser?.name || "Admin MMTT"}`}
@@ -1175,6 +1418,36 @@ function AdminDashboard({ adminUser, onLogout }) {
       {editingProduct && <ProductModal product={editingProduct.isNew ? null : editingProduct} onClose={() => setEditingProduct(null)} onSave={saveProduct} onDelete={deleteProduct} />}
       {selectedOrder && <OrderModal order={selectedOrder} onClose={() => setSelectedOrder(null)} onStatusChange={updateOrderStatus} />}
       {showChangePasswordModal && <ChangePasswordModal adminUser={adminUser} onClose={() => setShowChangePasswordModal(false)} />}
+
+      {liveToast && (
+        <div className="admin-live-toast" role="status">
+          <span className="admin-notif-icon order"><Icon name="receipt" size={16} /></span>
+          <div className="admin-live-toast-body">
+            <strong>{liveToast.title}</strong>
+            <small>{liveToast.message}</small>
+          </div>
+          <button
+            type="button"
+            className="admin-live-toast-action"
+            onClick={() => {
+              markNotifRead(`order:${liveToast.id}`);
+              setSection("orders");
+              setSelectedOrder(liveToast.order);
+              setLiveToast(null);
+            }}
+          >
+            Xem đơn
+          </button>
+          <button
+            type="button"
+            className="admin-icon-button"
+            aria-label="Đóng thông báo"
+            onClick={() => setLiveToast(null)}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }
