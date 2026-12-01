@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as signalR from "@microsoft/signalr";
 import { categories, products, formatPrice, priceValue } from "../data/store";
 import { navigateTo } from "../utils/navigation";
 import { getStoredAdminAuth, clearStoredAdminAuth } from "../utils/auth";
@@ -636,6 +637,7 @@ function AdminDashboard({ adminUser, onLogout }) {
     }
   });
   const [liveToast, setLiveToast] = useState(null);
+  const [realtimeState, setRealtimeState] = useState("connecting");
   const dropdownRef = useRef(null);
   const notifRef = useRef(null);
   const knownOrderIdsRef = useRef(null);
@@ -856,6 +858,60 @@ function AdminDashboard({ adminUser, onLogout }) {
     loadProducts();
     loadOrders();
 
+    let disposed = false;
+    const connection = new signalR.HubConnectionBuilder()
+      .withUrl(`${API_BASE_URL}/hubs/admin-notifications`)
+      .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
+      .configureLogging(signalR.LogLevel.Warning)
+      .build();
+
+    connection.on("OrderCreated", () => {
+      if (disposed) return;
+      loadOrders();
+      loadProducts();
+    });
+
+    connection.on("OrderStatusUpdated", () => {
+      if (disposed) return;
+      loadOrders();
+    });
+
+    connection.on("InventoryChanged", () => {
+      if (disposed) return;
+      loadProducts();
+    });
+
+    connection.onreconnecting(() => {
+      if (!disposed) setRealtimeState("reconnecting");
+    });
+
+    connection.onreconnected(() => {
+      if (disposed) return;
+      setRealtimeState("connected");
+      loadOrders();
+      loadProducts();
+    });
+
+    connection.onclose(() => {
+      if (!disposed) setRealtimeState("disconnected");
+    });
+
+    connection
+      .start()
+      .then(() => {
+        if (disposed) {
+          connection.stop().catch(() => {});
+          return;
+        }
+        setRealtimeState("connected");
+      })
+      .catch((err) => {
+        if (!disposed) {
+          setRealtimeState("disconnected");
+          console.warn("SignalR fallback to polling:", err?.message || err);
+        }
+      });
+
     function handleStorage(e) {
       if (e.key === "mmtt:order_ping") {
         loadOrders();
@@ -866,23 +922,27 @@ function AdminDashboard({ adminUser, onLogout }) {
     }
     function handleFocus() {
       loadOrders();
+      loadProducts();
     }
 
     window.addEventListener("storage", handleStorage);
     window.addEventListener("mmtt:new_order", handleNewOrder);
     window.addEventListener("focus", handleFocus);
 
+    // Fallback polling phòng trường hợp Render Free ngủ đông hoặc proxy chặn WebSocket
     const interval = setInterval(() => {
       loadOrders();
-    }, 15000);
+    }, 45000);
 
     return () => {
+      disposed = true;
       window.removeEventListener("storage", handleStorage);
       window.removeEventListener("mmtt:new_order", handleNewOrder);
       window.removeEventListener("focus", handleFocus);
       clearInterval(interval);
+      connection.stop().catch(() => {});
     };
-  }, [loadProducts, loadOrders]);
+  }, [API_BASE_URL, loadProducts, loadOrders]);
 
   useEffect(() => {
     if (section === "orders" || section === "overview" || section === "customers") {
@@ -1124,6 +1184,13 @@ function AdminDashboard({ adminUser, onLogout }) {
                     <div className="admin-notif-title">
                       <strong>Thông báo</strong>
                       {unreadCount > 0 && <span className="admin-notif-count-pill">{unreadCount} mới</span>}
+                      <span
+                        className={`admin-realtime-pill ${realtimeState}`}
+                        title={realtimeState === "connected" ? "Đã kết nối SignalR WebSocket thời gian thực" : "Đang đồng bộ tự động"}
+                      >
+                        <i />
+                        {realtimeState === "connected" ? "Live" : realtimeState === "reconnecting" ? "Kết nối lại" : "Auto"}
+                      </span>
                     </div>
                     <button
                       type="button"

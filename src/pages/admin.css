@@ -113,6 +113,44 @@
   font-weight: 700;
 }
 
+.admin-realtime-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: 99px;
+  background: #f1f5f3;
+  color: #6b7870;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.admin-realtime-pill i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #9aa69e;
+}
+
+.admin-realtime-pill.connected {
+  background: #e6f6ef;
+  color: #167c69;
+}
+
+.admin-realtime-pill.connected i {
+  background: #18a96b;
+  box-shadow: 0 0 0 2px rgba(24, 169, 107, 0.22);
+}
+
+.admin-realtime-pill.reconnecting {
+  background: #fef5e6;
+  color: #b77718;
+}
+
+.admin-realtime-pill.reconnecting i {
+  background: #e09622;
+}
+
 .admin-notif-mark-all {
   display: inline-flex;
   align-items: center;
