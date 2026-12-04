@@ -51,8 +51,8 @@ export default function CartPage({
           <div><span>Tạm tính</span><strong>{formatPrice(cartSubtotal)}</strong></div>
           <div><span>Vận chuyển</span><strong>{cartSubtotal >= 299000 ? "Miễn phí" : "Tính khi xác nhận"}</strong></div>
           <div className="cart-total"><span>Tổng cộng</span><strong>{formatPrice(cartSubtotal)}</strong></div>
-          <button className="cart-checkout-button" onClick={onCheckout}>Tiến hành đặt hàng</button>
-          <button className="cart-continue-link" onClick={onProducts}>Tiếp tục mua sắm</button>
+          <button type="button" className="cart-checkout-button" onClick={onCheckout}>Tiến hành đặt hàng</button>
+          <button type="button" className="cart-continue-link" onClick={onProducts}>Tiếp tục mua sắm</button>
         </aside>
       </div>}
     </section>

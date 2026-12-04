@@ -32,7 +32,7 @@ export default function ProductDetailPage({
           <div className="detail-spec"><strong>Thông tin sản phẩm</strong><span>{product.detail}</span></div>
           {product.category === "Quần áo nữ" && <div className="size-picker"><strong>Kích cỡ</strong><div>{["S", "M", "L", "XL"].map((size) => <button key={size} className={selectedSize === size ? "selected" : ""} onClick={() => onSelectSize(size)}>{size}</button>)}</div></div>}
           <div className="detail-quantity"><strong>Số lượng</strong><div><button aria-label="Giảm số lượng" onClick={() => onChangeQuantity(Math.max(1, quantity - 1))}>−</button><span>{quantity}</span><button aria-label="Tăng số lượng" onClick={() => onChangeQuantity(Math.min(product.stock, quantity + 1))}>+</button></div><small>Còn {product.stock} sản phẩm</small></div>
-          <div className="detail-actions"><button className="detail-add-button" onClick={onAddToCart}><Icon name="cart" size={18} /> Thêm vào giỏ hàng</button><button className="detail-buy-button" onClick={onBuyNow}>Mua ngay <Icon name="arrow" size={16} /></button></div>
+          <div className="detail-actions"><button type="button" className="detail-add-button" onClick={onAddToCart}><Icon name="cart" size={18} /> Thêm vào giỏ hàng</button><button type="button" className="detail-buy-button" onClick={onBuyNow}>Mua ngay <Icon name="arrow" size={16} /></button></div>
           <div className="detail-promises"><span><Icon name="truck" size={17} /> Giao hàng toàn quốc</span><span><Icon name="refresh" size={17} /> Đổi trả trong 7 ngày</span></div>
         </div>
       </div>
